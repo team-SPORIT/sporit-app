@@ -58,7 +58,15 @@ class _LoginScreenState extends State<LoginScreen> {
       // iOS에서 여기서 기다리던 launch 호출이 PlatformException으로 완료되는 경우가
       // 있다(실제 로그인 성공 여부는 별도 리스너가 판단하므로 이 예외는 신뢰할 신호가
       // 아니다). 그 경우는 조용히 무시하고, 그 외의 진짜 실패만 에러로 보여준다.
-      if (e is PlatformException) return;
+      //
+      // 단, 로그인 페이지 자체를 못 불러온 경우(서버를 찾을 수 없음 등)도 iOS에서는
+      // 같은 PlatformException으로 온다. 이때 그냥 return하면 사용자가 X로 창을 닫고
+      // 돌아와도 스피너가 계속 돈다. 그래서 전역 리스너가 실제로 로그인 처리 중일
+      // 때만 스피너를 유지하고, 아니면 버튼을 다시 보여준다.
+      if (e is PlatformException) {
+        setState(() => _isLoading = _authService.isSyncingNotifier.value);
+        return;
+      }
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(
         context,
