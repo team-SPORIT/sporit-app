@@ -163,8 +163,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _startWorkout,
+        // 다크모드에서는 버튼이 흰색이 되므로 아이콘은 그 반대색(onPrimary)을 쓴다.
         backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: AppColors.bg9,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         shape: const CircleBorder(),
         child: const Icon(Icons.play_arrow_rounded, size: 32),
       ),
