@@ -209,6 +209,10 @@ class _CommentsSheetState extends State<CommentsSheet> {
   }
 }
 
+// 댓글 한 개. 왼쪽에 프로필 사진, 오른쪽에 이름과 내용을 바짝 붙여 쌓는다.
+const _avatarSize = 32.0;
+const _avatarGap = 12.0;
+
 class _CommentTile extends StatelessWidget {
   const _CommentTile({required this.comment, required this.textColor});
 
@@ -219,45 +223,50 @@ class _CommentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final imageUrl = comment.authorProfileImage;
 
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.bg6,
-                shape: BoxShape.circle,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: imageUrl == null
-                  ? null
-                  : Image.network(
-                      imageUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const SizedBox.shrink(),
-                    ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
+        Container(
+          width: _avatarSize,
+          height: _avatarSize,
+          decoration: const BoxDecoration(
+            color: AppColors.bg6,
+            shape: BoxShape.circle,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: imageUrl == null
+              ? null
+              : Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox.shrink(),
+                ),
+        ),
+        const SizedBox(width: _avatarGap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
                 comment.authorNickname,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: textColor,
+                  height: 1.3,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                comment.content,
+                style: TextStyle(fontSize: 14, color: textColor, height: 1.3),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 10),
-        Text(comment.content, style: TextStyle(fontSize: 14, color: textColor)),
       ],
     );
   }
