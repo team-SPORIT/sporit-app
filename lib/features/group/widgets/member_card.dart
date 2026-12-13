@@ -19,7 +19,6 @@ const _cardRadius = 12.0;
 const _lockedOverlayAlpha = 0.75;
 
 const _whiteIcon = 'assets/img/icon/icon_wh.png';
-const _blackIcon = 'assets/img/icon/icon_bk.png';
 const _lockIcon = 'assets/img/icon/lock.png';
 
 // 카드가 보여주는 상태.
@@ -30,7 +29,7 @@ enum _CardState {
   locked,
   // 내 카드인데 아직 안 올림: "눌러서 운동 시작"
   mineEmpty,
-  // 남의 카드인데 아직 안 올림: 앱 로고
+  // 남의 카드인데 아직 안 올림: "zzz"(아직 자는 중)
   empty,
 }
 
@@ -61,7 +60,7 @@ class MemberCard extends StatelessWidget {
   // 그룹장이면 이름 앞에 별을 붙인다.
   final bool isOwner;
 
-  // 그룹 색. 뒷장, 잠금 덮개에 쓴다.
+  // 그룹 색. 모든 카드의 뒷장과 잠금 덮개에 쓴다.
   final Color themeColor;
 
   final VoidCallback onTap;
@@ -75,28 +74,19 @@ class MemberCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final state = _state;
 
-    // 사진·잠금 카드는 모드와 상관없이 어두운 바탕 위 흰 글자다.
-    // 빈 카드는 라이트에서 검은 앞장, 다크에서 흰 앞장으로 화면 바탕과 반대색이다.
-    final isPlainCard =
-        state == _CardState.mineEmpty || state == _CardState.empty;
-    final isInverted = isPlainCard && isDark;
-    final contentColor = isInverted ? AppColors.bg0 : AppColors.bg9;
-    final iconAsset = isInverted ? _blackIcon : _whiteIcon;
-
-    final backColor = switch (state) {
-      _CardState.empty => isDark ? AppColors.bg3 : AppColors.bg5,
-      _ => themeColor,
-    };
-    final frontColor = isInverted ? AppColors.bg9 : AppColors.bg0;
+    // 앞장은 라이트·다크 상관없이 사진이거나 검은 바탕이고, 글자는 흰색이다.
+    // 뒷장은 상태와 상관없이 그룹 색으로 통일한다.
+    const contentColor = AppColors.bg9;
+    const iconAsset = _whiteIcon;
+    const frontColor = AppColors.bg0;
 
     return GestureDetector(
       onTap: onTap,
       child: Stack(
         children: [
-          // 뒤에 끝 사진(또는 색)을 살짝 기울여 겹친다. 앞 카드와 같은 자리를 쓰고
+          // 뒤에 그룹 색 카드를 살짝 기울여 겹친다. 앞 카드와 같은 자리를 쓰고
           // 기울기만 다르게 해서 네 귀퉁이가 고르게 삐져나오도록 한다.
           Positioned.fill(
             child: Transform.rotate(
@@ -104,14 +94,8 @@ class MemberCard extends StatelessWidget {
               child: Container(
                 margin: _cardMargin,
                 decoration: BoxDecoration(
-                  color: backColor,
+                  color: themeColor,
                   borderRadius: BorderRadius.circular(_cardRadius),
-                  image: share == null
-                      ? null
-                      : DecorationImage(
-                          image: NetworkImage(share!.endImageUrl),
-                          fit: BoxFit.cover,
-                        ),
                 ),
               ),
             ),
@@ -220,7 +204,10 @@ class MemberCard extends StatelessWidget {
       case _CardState.mineEmpty:
         return Text('눌러서 운동 시작', style: labelStyle);
       case _CardState.empty:
-        return Image.asset(iconAsset, width: 28);
+        return Text(
+          'zzz',
+          style: labelStyle.copyWith(fontSize: 24, letterSpacing: 1.5),
+        );
       case _CardState.photo:
         final comment = share!.comment;
         if (comment == null || comment.isEmpty) {
