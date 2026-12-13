@@ -139,16 +139,54 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? AppColors.bg9 : AppColors.bg1;
+    final group = _group;
+    // 그룹을 만들 때 고른 색이 이 화면의 테마색이다.
+    final themeColor = group?.color ?? Theme.of(context).colorScheme.primary;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         foregroundColor: textColor,
-        titleSpacing: 0,
-        title: Text(
-          _group?.name ?? '',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        shape: Border(
+          bottom: BorderSide(
+            color: isDark ? AppColors.bg2 : AppColors.bg6,
+            width: 0.5,
+          ),
         ),
+        // 뒤로가기 버튼 폭을 줄여 그룹 이름을 왼쪽으로 붙인다.
+        leadingWidth: 44,
+        titleSpacing: 0,
+        title: group == null
+            ? null
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      group.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // 현재 인원 / 최대 인원
+                  Text(
+                    '${group.memberCount}/${group.maxMembers}',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.bg4,
+                    ),
+                  ),
+                ],
+              ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           onPressed: () => context.pop(),
@@ -161,13 +199,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _startWorkout,
-        // 다크모드에서는 버튼이 흰색이 되므로 아이콘은 그 반대색(onPrimary)을 쓴다.
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.play_arrow_rounded, size: 32),
+      // 기본 위치는 오른쪽 벽에서 16이라 너무 붙어 보인다. 14를 더 띄워
+      // 카드 앞장의 오른쪽 끝(화면 끝에서 30)과 줄을 맞춘다.
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(right: 14),
+        child: FloatingActionButton(
+          onPressed: _startWorkout,
+          backgroundColor: themeColor,
+          foregroundColor: AppColors.bg9,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.play_arrow_rounded, size: 32),
+        ),
       ),
       body: _buildBody(textColor),
     );
@@ -220,10 +262,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           share: share,
           isLocked: feed.isLocked,
           isMe: isMe,
-          // 기록이 있을 때만 상세로 들어간다. 운동 시작은 아래 재생 버튼이 맡는다.
-          onTap: share == null
-              ? () {}
-              : () => context.push('/group/${group.id}/share', extra: share),
+          themeColor: group.color,
+          onTap: () {
+            if (share != null) {
+              context.push('/group/${group.id}/share', extra: share);
+            } else if (isMe) {
+              // 내 카드는 "눌러서 운동 시작"이라 재생 버튼과 같은 동작을 한다.
+              _startWorkout();
+            }
+          },
         );
       },
     );
