@@ -87,8 +87,10 @@ final router = GoRouter(
     ),
     GoRoute(
       path: '/group/:id/share',
-      pageBuilder: (context, state) =>
-          _fadePage(state, ShareDetailScreen(share: state.extra as FeedShare)),
+      pageBuilder: (context, state) => _fadePage(
+        state,
+        ShareDetailScreen(shares: state.extra as List<FeedShare>),
+      ),
     ),
     GoRoute(
       path: '/record/start',

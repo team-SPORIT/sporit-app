@@ -15,11 +15,21 @@ class GroupFeed {
     );
   }
 
+  // 이 멤버가 오늘 올린 기록들. 오래된 것부터 최신 순이다(넘겨보기에서 최신이 맨 오른쪽).
+  List<FeedShare> sharesOf(String userId) {
+    final mine = shares.where((share) => share.authorId == userId).toList();
+    mine.sort((a, b) {
+      final aAt = a.sharedAt, bAt = b.sharedAt;
+      if (aAt == null || bAt == null) return 0;
+      return aAt.compareTo(bAt);
+    });
+    return mine;
+  }
+
+  // 멤버 카드에 보여줄 이 멤버의 가장 최근 기록. 아직 없으면 null.
   FeedShare? shareOf(String userId) {
-    for (final share in shares) {
-      if (share.authorId == userId) return share;
-    }
-    return null;
+    final mine = sharesOf(userId);
+    return mine.isEmpty ? null : mine.last;
   }
 }
 
@@ -36,6 +46,7 @@ class FeedShare {
     required this.commentCount,
     required this.durationSec,
     required this.recordDate,
+    this.sharedAt,
     this.comment,
     this.authorProfileImage,
   });
@@ -50,6 +61,9 @@ class FeedShare {
   final int commentCount;
   final int durationSec;
   final String recordDate;
+
+  // 그룹에 올린 시각. "N분 전"과 넘겨보기 순서에 쓴다.
+  final DateTime? sharedAt;
   final String? comment;
   final String? authorProfileImage;
 
@@ -70,6 +84,7 @@ class FeedShare {
       recordDate: (json['recordDate'] as String? ?? '')
           .padRight(10)
           .substring(0, 10),
+      sharedAt: DateTime.tryParse(json['sharedAt'] as String? ?? '')?.toLocal(),
       comment: json['comment'] as String?,
     );
   }

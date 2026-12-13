@@ -5,34 +5,31 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/models/group_feed.dart';
 import '../../core/services/comment_service.dart';
-import '../../core/utils/duration_format.dart';
 import '../../shared/app_colors.dart';
+import '../../shared/widgets/record_pager.dart';
 import 'widgets/comment_input_bar.dart';
 import 'widgets/comments_sheet.dart';
-
-// 작은 사진 자리의 크기와 가장자리 여백.
-const _thumbnailWidth = 110.0;
-const _thumbnailHeight = 146.0;
-const _thumbnailMargin = 12.0;
 
 // 하단 댓글줄의 위아래 여백
 const _barVerticalPadding = 16.0;
 
-// 그룹 피드의 기록 한 건 상세.
-// 시작 사진이 배경이고, 오른쪽 아래의 작은 사진을 누르면 둘이 자리를 바꾼다.
+// 그룹 멤버 한 명이 오늘 올린 기록들의 상세.
+// 기록을 옆으로 넘겨 볼 수 있고 처음에는 가장 최근 기록이 보인다(RecordPager).
 // 사진 아래에는 댓글줄(댓글 모두 보기 아이콘 + 입력칸)이 있다. 입력칸을 누르면
 // 아이콘이 사라지고 입력칸이 가로를 꽉 채운 채 키보드 바로 위에 붙는다.
 class ShareDetailScreen extends StatefulWidget {
-  const ShareDetailScreen({super.key, required this.share});
+  const ShareDetailScreen({super.key, required this.shares});
 
-  final FeedShare share;
+  // 오래된 것부터 최신 순. 모두 같은 멤버의 기록이다.
+  final List<FeedShare> shares;
 
   @override
   State<ShareDetailScreen> createState() => _ShareDetailScreenState();
 }
 
 class _ShareDetailScreenState extends State<ShareDetailScreen> {
-  bool _isEndPhotoBackground = false;
+  // 지금 보고 있는 기록. 댓글은 이 기록에 달린다.
+  late int _currentIndex = widget.shares.length - 1;
 
   final _commentController = TextEditingController();
   final _commentFocusNode = FocusNode();
@@ -97,16 +94,20 @@ class _ShareDetailScreenState extends State<ShareDetailScreen> {
     }
   }
 
-  FeedShare get share => widget.share;
+  FeedShare get share => widget.shares[_currentIndex];
 
-  String get _backgroundUrl =>
-      _isEndPhotoBackground ? share.endImageUrl : share.startImageUrl;
-
-  String get _thumbnailUrl =>
-      _isEndPhotoBackground ? share.startImageUrl : share.endImageUrl;
-
-  void _swapPhotos() =>
-      setState(() => _isEndPhotoBackground = !_isEndPhotoBackground);
+  List<RecordPage> get _pages => [
+    for (final share in widget.shares)
+      RecordPage(
+        startImageUrl: share.startImageUrl,
+        endImageUrl: share.endImageUrl,
+        recordDate: share.recordDate,
+        durationSec: share.durationSec,
+        exerciseType: share.exerciseType,
+        postedAt: share.sharedAt,
+        comment: share.comment,
+      ),
+  ];
 
   void _showNotReady(BuildContext context) {
     ScaffoldMessenger.of(
@@ -178,8 +179,14 @@ class _ShareDetailScreenState extends State<ShareDetailScreen> {
           Positioned.fill(
             child: Padding(
               // 아래쪽은 댓글줄과 홈 인디케이터(갤럭시 제스처 바) 자리를 비워둔다.
-              padding: EdgeInsets.fromLTRB(20, 20, 20, barHeight + safeBottom),
-              child: _buildPhotoCard(),
+              // 좌우 여백은 넘겨보기가 카드마다 따로 준다(넘길 때 카드 사이 틈).
+              padding: EdgeInsets.fromLTRB(0, 20, 0, barHeight + safeBottom),
+              child: RecordPager(
+                pages: _pages,
+                badgeColor: Theme.of(context).colorScheme.primary,
+                badgeTextColor: Theme.of(context).colorScheme.onPrimary,
+                onPageChanged: (index) => setState(() => _currentIndex = index),
+              ),
             ),
           ),
           // 댓글줄은 항상 화면 맨 아래에 붙여두고, 아래 여백을 키보드 높이만큼
@@ -228,90 +235,6 @@ class _ShareDetailScreenState extends State<ShareDetailScreen> {
       ),
     );
   }
-
-  Widget _buildPhotoCard() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // 두 사진이 각각 "큰 자리"와 "작은 자리"를 오가며 서로 바꾼다.
-          final bigRect = Rect.fromLTWH(
-            0,
-            0,
-            constraints.maxWidth,
-            constraints.maxHeight,
-          );
-          final smallRect = Rect.fromLTWH(
-            constraints.maxWidth - _thumbnailWidth - _thumbnailMargin,
-            constraints.maxHeight - _thumbnailHeight - _thumbnailMargin,
-            _thumbnailWidth,
-            _thumbnailHeight,
-          );
-
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              // 작은 사진이 큰 사진 위에 오도록 배경이 되는 쪽을 먼저 그린다.
-              // 키가 있어서 순서가 바뀌어도 애니메이션은 이어진다.
-              for (final url in [_backgroundUrl, _thumbnailUrl])
-                _SwappablePhoto(
-                  key: ValueKey(url),
-                  imageUrl: url,
-                  rect: url == _backgroundUrl ? bigRect : smallRect,
-                  isBackground: url == _backgroundUrl,
-                  onTap: _swapPhotos,
-                ),
-              _buildContent(context),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildContent(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (share.comment case final comment? when comment.isNotEmpty) ...[
-            Text(
-              comment,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.bg9,
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-          Text(
-            _formatDate(share.recordDate),
-            style: const TextStyle(fontSize: 14, color: AppColors.bg9),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            formatSeconds(share.durationSec),
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: AppColors.bg9,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _ExerciseBadge(label: share.exerciseType),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(String isoDate) {
-    if (isoDate.length < 10) return '';
-    final month = int.tryParse(isoDate.substring(5, 7)) ?? 0;
-    final day = int.tryParse(isoDate.substring(8, 10)) ?? 0;
-    return '$month/$day';
-  }
 }
 
 class _AuthorAvatar extends StatelessWidget {
@@ -338,85 +261,6 @@ class _AuthorAvatar extends StatelessWidget {
               errorBuilder: (context, error, stackTrace) =>
                   const SizedBox.shrink(),
             ),
-    );
-  }
-}
-
-class _ExerciseBadge extends StatelessWidget {
-  const _ExerciseBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary,
-        borderRadius: BorderRadius.circular(50),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onPrimary,
-        ),
-      ),
-    );
-  }
-}
-
-// 큰 자리와 작은 자리를 오가는 사진. 자리를 옮기는 모습이 그대로 보인다.
-class _SwappablePhoto extends StatelessWidget {
-  const _SwappablePhoto({
-    super.key,
-    required this.imageUrl,
-    required this.rect,
-    required this.isBackground,
-    required this.onTap,
-  });
-
-  final String imageUrl;
-  final Rect rect;
-  final bool isBackground;
-  final VoidCallback onTap;
-
-  static const _duration = Duration(milliseconds: 350);
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedPositioned(
-      duration: _duration,
-      curve: Curves.easeInOut,
-      left: rect.left,
-      top: rect.top,
-      width: rect.width,
-      height: rect.height,
-      child: GestureDetector(
-        // 작은 사진을 누르면 두 사진이 자리를 바꾼다.
-        onTap: isBackground ? null : onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
-                    Container(color: AppColors.bg2),
-              ),
-              // 배경일 때만 글씨가 묻히지 않게 어둡게 덮는다.
-              AnimatedOpacity(
-                duration: _duration,
-                opacity: isBackground ? 1 : 0,
-                child: Container(color: AppColors.bg0.withValues(alpha: 0.35)),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

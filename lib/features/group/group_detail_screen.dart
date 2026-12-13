@@ -378,7 +378,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           themeColor: group.color,
           onTap: () {
             if (share != null) {
-              context.push('/group/${group.id}/share', extra: share);
+              // 이 멤버가 오늘 올린 기록 전체를 넘겨 볼 수 있게 넘긴다.
+              context.push(
+                '/group/${group.id}/share',
+                extra: feed.sharesOf(member.id),
+              );
             } else if (isMe) {
               // 내 카드는 "눌러서 운동 시작"이라 재생 버튼과 같은 동작을 한다.
               _startWorkout();
