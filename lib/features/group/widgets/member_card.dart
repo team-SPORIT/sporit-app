@@ -45,6 +45,7 @@ class MemberCard extends StatelessWidget {
     required this.share,
     required this.isLocked,
     required this.isMe,
+    required this.isOwner,
     required this.themeColor,
     required this.onTap,
   });
@@ -56,6 +57,9 @@ class MemberCard extends StatelessWidget {
 
   final bool isLocked;
   final bool isMe;
+
+  // 그룹장이면 이름 앞에 별을 붙인다.
+  final bool isOwner;
 
   // 그룹 색. 뒷장, 잠금 덮개에 쓴다.
   final Color themeColor;
@@ -143,15 +147,38 @@ class MemberCard extends StatelessWidget {
                             child: _buildTop(state, contentColor, iconAsset),
                           ),
                         ),
-                        Text(
-                          member.nickname,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: contentColor,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (isOwner) ...[
+                              Icon(
+                                Icons.star_rounded,
+                                size: 18,
+                                // 그룹장 표시는 노란 별. 노란 계열 그룹 색이나 밝은 사진
+                                // 위에서도 묻히지 않게 옅은 그림자를 깐다.
+                                color: AppColors.fire_yellow,
+                                shadows: [
+                                  Shadow(
+                                    color: AppColors.bg0.withValues(alpha: 0.5),
+                                    blurRadius: 3,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 2),
+                            ],
+                            Flexible(
+                              child: Text(
+                                member.nickname,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: contentColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 6),
                         _buildDuration(state, contentColor, iconAsset),

@@ -128,6 +128,25 @@ class GroupService {
     }
   }
 
+  // 그룹 색 변경 (그룹장만). colorKey는 팔레트 키(예: 'blue').
+  Future<void> updateColor({
+    required String groupId,
+    required String colorKey,
+  }) async {
+    final response = await http.patch(
+      Uri.parse(Api.groupById(groupId)),
+      headers: AuthService.instance.authHeaders(json: true),
+      body: jsonEncode({'color': colorKey}),
+    );
+
+    if (response.statusCode == 403) {
+      throw Exception('그룹장만 그룹 정보를 바꿀 수 있어요');
+    }
+    if (response.statusCode >= 400) {
+      throw Exception('그룹 색 변경에 실패했어요 (${response.statusCode})');
+    }
+  }
+
   // 그룹에 올릴 수 있는 종목 설정. allowAll이 false면 names에 적은 종목만 허용된다.
   Future<void> setExercises({
     required String groupId,

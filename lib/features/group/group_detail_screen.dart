@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +10,13 @@ import '../../core/services/kakao_share_service.dart';
 import '../../core/services/profile_controller.dart';
 import '../../shared/app_colors.dart';
 import '../../shared/widgets/app_dialog.dart';
+import '../../shared/widgets/app_dropdown_menu.dart';
 import '../../shared/widgets/app_pill_button.dart';
+import '../home/widgets/create_group_dialog.dart';
 import 'widgets/member_card.dart';
+
+// ⋮ 메뉴 항목
+enum _GroupMenuAction { share, editInfo, leave }
 
 // 그룹 상세. 멤버마다 오늘의 기록을 카드로 보여준다.
 class GroupDetailScreen extends StatefulWidget {
@@ -58,6 +64,95 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  // ⋮ 메뉴. 그룹장에게만 "그룹 정보 변경"(이름·색·선호 운동)이 보인다.
+  Future<void> _openGroupMenu(BuildContext buttonContext, Group group) async {
+    final isOwner = ProfileController.instance.value?.id == group.ownerId;
+
+    final action = await showAppDropdownMenu<_GroupMenuAction>(
+      anchorContext: buttonContext,
+      items: [
+        const AppMenuItem(_GroupMenuAction.share, '공유'),
+        if (isOwner) const AppMenuItem(_GroupMenuAction.editInfo, '그룹 정보 변경'),
+        const AppMenuItem(
+          _GroupMenuAction.leave,
+          '나가기',
+          color: AppColors.redWaring,
+        ),
+      ],
+    );
+
+    switch (action) {
+      case _GroupMenuAction.share:
+        await _showInviteCode();
+      case _GroupMenuAction.editInfo:
+        await _editGroupInfo(group);
+      // TODO: 나가기는 메뉴만 있고, 눌렀을 때의 동작은 아직 없다.
+      case _GroupMenuAction.leave:
+      case null:
+        break;
+    }
+  }
+
+  // 그룹 정보 변경: 그룹 만들기 창을 수정 모드로 띄워서 바뀐 것만 서버에 보낸다.
+  Future<void> _editGroupInfo(Group group) async {
+    final List<String> currentExercises;
+    try {
+      final exercises = await GroupService.instance.fetchExercises(group.id);
+      // 만들기 창과 같은 규칙: 종목을 비워두면 전체 허용이다.
+      currentExercises = exercises.allowAll ? const [] : exercises.names;
+    } catch (e) {
+      _showSnack('$e'.replaceFirst('Exception: ', ''));
+      return;
+    }
+    if (!mounted) return;
+
+    final result = await CreateGroupDialog.showEdit(
+      context,
+      initial: (
+        name: group.name,
+        maxMembers: group.maxMembers,
+        colorKey: group.colorKey,
+        exerciseNames: currentExercises,
+      ),
+    );
+    if (result == null) return;
+
+    final colorChanged = result.colorKey != group.colorKey;
+    final exercisesChanged = !listEquals(
+      result.exerciseNames,
+      currentExercises,
+    );
+    if (!colorChanged && !exercisesChanged) return;
+
+    try {
+      if (colorChanged) {
+        await GroupService.instance.updateColor(
+          groupId: group.id,
+          colorKey: result.colorKey,
+        );
+      }
+      if (exercisesChanged) {
+        await GroupService.instance.setExercises(
+          groupId: group.id,
+          allowAll: result.exerciseNames.isEmpty,
+          names: result.exerciseNames,
+        );
+      }
+      _showSnack('그룹 정보를 바꿨어요');
+    } catch (e) {
+      _showSnack('$e'.replaceFirst('Exception: ', ''));
+    }
+    // 일부만 성공했어도 화면은 서버의 실제 상태로 맞춘다.
+    if (mounted) await _load();
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // 그룹 초대 다이얼로그. 그룹 코드를 보여주고 복사하거나 카카오톡으로 공유한다.
@@ -205,9 +300,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
         actions: [
           // TODO: 그룹 탈퇴 등 나머지 메뉴 추가
-          IconButton(
-            icon: const Icon(Icons.more_vert),
-            onPressed: _group == null ? null : _showInviteCode,
+          // 메뉴가 이 버튼 바로 아래에 펼쳐지도록 버튼 자신의 context를 쓴다.
+          Builder(
+            builder: (buttonContext) => IconButton(
+              icon: const Icon(Icons.more_vert),
+              onPressed: group == null
+                  ? null
+                  : () => _openGroupMenu(buttonContext, group),
+            ),
           ),
         ],
       ),
@@ -274,6 +374,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           share: share,
           isLocked: feed.isLocked,
           isMe: isMe,
+          isOwner: member.id == group.ownerId,
           themeColor: group.color,
           onTap: () {
             if (share != null) {
