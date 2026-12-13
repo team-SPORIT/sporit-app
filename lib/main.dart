@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/kakao_share_service.dart';
 import 'core/services/splash_gate.dart';
 import 'core/services/workout_session.dart';
 
@@ -15,6 +16,11 @@ Future<void> main() async {
     url: dotenv.env['SUPABASE_URL']!,
     publishableKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
+
+  // 그룹 초대를 카카오톡으로 공유할 때 쓴다. .env에 키가 없으면 건너뛴다.
+  await KakaoShareService.instance.init();
+  // 카카오톡 초대 링크("스포릿 열기")로 들어온 초대를 받는다.
+  KakaoShareService.instance.listenForInviteLinks();
 
   // 운동 중에 앱을 껐다 켜도 이어서 보여줄 수 있도록 되살린다.
   await WorkoutSessionController.instance.load();

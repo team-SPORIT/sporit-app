@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/group.dart';
 import '../../core/models/group_feed.dart';
 import '../../core/services/group_service.dart';
+import '../../core/services/kakao_share_service.dart';
 import '../../core/services/profile_controller.dart';
 import '../../shared/app_colors.dart';
 import '../../shared/widgets/app_dialog.dart';
@@ -59,7 +60,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  // 다른 사람을 초대할 때 쓰는 코드를 보여준다.
+  // 그룹 초대 다이얼로그. 그룹 코드를 보여주고 복사하거나 카카오톡으로 공유한다.
   Future<void> _showInviteCode() async {
     final group = _group;
     if (group == null) return;
@@ -70,63 +71,74 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AppDialog(
-        title: '그룹 코드',
+        title: '그룹초대하기',
+        stackActions: true,
         actions: [
-          AppPillButton(
-            label: '복사',
-            textColor: textColor,
-            borderColor: AppColors.bg4,
-            height: 48,
+          _KakaoShareButton(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: group.inviteCode));
-              if (!dialogContext.mounted) return;
               Navigator.pop(dialogContext);
-              if (!mounted) return;
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(const SnackBar(content: Text('그룹 코드를 복사했어요')));
+              await _shareToKakao(group);
             },
           ),
           AppPillButton(
-            label: '확인',
-            textColor: Theme.of(dialogContext).colorScheme.onPrimary,
-            fillColor: Theme.of(dialogContext).colorScheme.primary,
+            label: '취소',
+            textColor: textColor,
+            borderColor: AppColors.bg4,
             height: 48,
             onPressed: () => Navigator.pop(dialogContext),
           ),
         ],
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+        content: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.bg4, width: 0.5),
-              ),
+            const Text(
+              '그룹코드',
+              style: TextStyle(fontSize: 14, color: AppColors.bg4),
+            ),
+            const SizedBox(width: 14),
+            Flexible(
               child: Text(
                 group.inviteCode,
                 style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  // 코드를 또박또박 읽을 수 있게 글자 사이를 띄운다.
-                  letterSpacing: 4,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
                   color: textColor,
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text(
-              '이 코드를 전달하면 그룹에 참여할 수 있어요',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: AppColors.bg4),
+            const SizedBox(width: 10),
+            _SmallCopyButton(
+              textColor: textColor,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: group.inviteCode));
+                if (!mounted) return;
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('그룹 코드를 복사했어요')));
+              },
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _shareToKakao(Group group) async {
+    try {
+      await KakaoShareService.instance.shareGroupInvite(
+        groupName: group.name,
+        inviteCode: group.inviteCode,
+        colorHex: group.colorHex,
+        memberCount: group.memberCount,
+        maxMembers: group.maxMembers,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
   // 운동 시작 화면은 하단 네비게이션 없이 전체 화면으로 띄운다.
@@ -273,6 +285,84 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           },
         );
       },
+    );
+  }
+}
+
+// 카카오 노란색 버튼. 카카오 디자인 가이드의 배경색(#FEE500)과 글자색(85% 검정)을 쓴다.
+class _KakaoShareButton extends StatelessWidget {
+  const _KakaoShareButton({required this.onPressed});
+
+  static const _kakaoYellow = Color(0xFFFEE500);
+  static const _kakaoLabel = Color(0xD9000000);
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(50);
+    return Material(
+      color: _kakaoYellow,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onPressed,
+        child: const SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image(image: AssetImage('assets/img/icon/kakao.png'), width: 18),
+              SizedBox(width: 8),
+              Text(
+                '카카오톡으로 공유하기',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: _kakaoLabel,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// 그룹 코드 옆의 작은 복사 버튼
+class _SmallCopyButton extends StatelessWidget {
+  const _SmallCopyButton({required this.textColor, required this.onPressed});
+
+  final Color textColor;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(50);
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onPressed,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: AppColors.bg4, width: 0.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.copy_rounded, size: 12, color: textColor),
+              const SizedBox(width: 4),
+              Text('복사', style: TextStyle(fontSize: 12, color: textColor)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
