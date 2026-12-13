@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/models/group_invite.dart';
@@ -38,7 +39,7 @@ abstract final class GroupInviteDialog {
             AppPillButton(
               label: '참여하기',
               textColor: AppColors.bg9,
-              fillColor: invite.color,
+              fillColor: visibleColor(context, invite.color),
               height: 48,
               onPressed: () => Navigator.pop(dialogContext, true),
             ),
@@ -74,7 +75,7 @@ abstract final class GroupInviteDialog {
             AppPillButton(
               label: '참여',
               textColor: AppColors.bg9,
-              fillColor: invite.color,
+              fillColor: visibleColor(context, invite.color),
               height: 48,
               onPressed: () => Navigator.pop(dialogContext, true),
             ),
@@ -114,7 +115,7 @@ class _InviteInfo extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: invite.color,
+              color: visibleColor(context, invite.color),
               borderRadius: BorderRadius.circular(10),
             ),
             alignment: Alignment.center,

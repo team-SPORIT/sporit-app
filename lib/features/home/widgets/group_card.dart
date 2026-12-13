@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/models/group.dart';
@@ -27,7 +28,7 @@ class GroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = group.color;
+    final color = visibleColor(context, group.color);
 
     final flameCount = group.memberCount.clamp(0, _maxFlames);
     final hiddenCount = group.memberCount - flameCount;

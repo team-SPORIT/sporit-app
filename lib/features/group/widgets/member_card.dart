@@ -80,7 +80,8 @@ class MemberCard extends StatelessWidget {
     // 뒷장은 상태와 상관없이 그룹 색으로 통일한다.
     const contentColor = AppColors.bg9;
     const iconAsset = _whiteIcon;
-    const frontColor = AppColors.bg0;
+    // 다크 모드 화면 바탕(bg0)과 겹치지 않게 앞장은 완전한 검정으로 둔다.
+    const frontColor = Color(0xFF000000);
 
     return GestureDetector(
       onTap: onTap,

@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -248,7 +249,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final textColor = isDark ? AppColors.bg9 : AppColors.bg1;
     final group = _group;
     // 그룹을 만들 때 고른 색이 이 화면의 테마색이다.
-    final themeColor = group?.color ?? Theme.of(context).colorScheme.primary;
+    final themeColor = group == null
+        ? Theme.of(context).colorScheme.primary
+        : visibleColor(context, group.color);
 
     return Scaffold(
       appBar: AppBar(
@@ -375,7 +378,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           isLocked: feed.isLocked,
           isMe: isMe,
           isOwner: member.id == group.ownerId,
-          themeColor: group.color,
+          themeColor: visibleColor(context, group.color),
           onTap: () {
             if (share != null) {
               // 이 멤버가 오늘 올린 기록 전체를 넘겨 볼 수 있게 넘긴다.

@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'dart:io';
 
 import 'package:camera/camera.dart';
@@ -703,7 +704,9 @@ class _GroupRow extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isSelected ? group.color : AppColors.bg6,
+                color: isSelected
+                    ? visibleColor(context, group.color)
+                    : AppColors.bg6,
               ),
               child: Icon(
                 Icons.check,
@@ -723,13 +726,16 @@ class _GroupRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: group.color,
+                      color: visibleColor(context, group.color),
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     exerciseName,
-                    style: TextStyle(fontSize: 13, color: group.color),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: visibleColor(context, group.color),
+                    ),
                   ),
                 ],
               ),

@@ -229,7 +229,7 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
             children: [
               for (var i = 0; i < appPalette.length; i++)
                 _ColorDot(
-                  color: appPalette[i].color,
+                  color: visibleColor(context, appPalette[i].color),
                   isSelected: i == _colorIndex,
                   ringColor: textColor,
                   onTap: () => setState(() => _colorIndex = i),

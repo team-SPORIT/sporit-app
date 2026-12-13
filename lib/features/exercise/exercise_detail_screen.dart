@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -143,7 +144,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                               comment: record.comment,
                             ),
                         ],
-                        badgeColor: widget.color,
+                        badgeColor: visibleColor(context, widget.color),
                         badgeTextColor: AppColors.bg9,
                       ),
               ),

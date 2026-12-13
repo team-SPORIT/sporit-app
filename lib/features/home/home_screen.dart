@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -351,7 +352,10 @@ class _HomeBody extends StatelessWidget {
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (context, index) {
                     final stats = byExercise[index];
-                    final color = _colorOf(stats.exerciseType);
+                    final color = visibleColor(
+                      context,
+                      _colorOf(stats.exerciseType),
+                    );
                     return WeeklyExerciseCard(
                       stats: stats,
                       color: color,
