@@ -66,11 +66,6 @@ class GroupCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, color: color),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _lastSharedLabel(group.lastSharedAt),
-                    style: const TextStyle(fontSize: 11, color: AppColors.bg4),
-                  ),
                 ],
               ),
             ),
@@ -125,14 +120,5 @@ class GroupCard extends StatelessWidget {
     if (names == null) return '';
     if (names.isEmpty) return '모든 종목';
     return names.join(', ');
-  }
-
-  String _lastSharedLabel(DateTime? at) {
-    if (at == null) return '아직 기록 없음';
-    final diff = DateTime.now().difference(at);
-    if (diff.inMinutes < 1) return '방금 업로드';
-    if (diff.inHours < 1) return '${diff.inMinutes}분 전에 업로드';
-    if (diff.inDays < 1) return '${diff.inHours}시간 전에 업로드';
-    return '${diff.inDays}일 전에 업로드';
   }
 }
