@@ -73,6 +73,14 @@ flutter:
     - assets/img/google_icon.png
     - assets/img/icon/
     - assets/img/logotype/
+    - assets/img/fire/lv1/
+    - assets/img/fire/lv2/
+    - assets/img/fire/lv3/
+    - assets/img/fire/lv4/
+    - assets/img/fire/lv5/
+    - assets/img/fire/lv6/
+    - assets/img/fire/lv7/
+    - assets/img/fire/lv8/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

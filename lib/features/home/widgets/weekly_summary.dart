@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/models/weekly_stats.dart';
 import '../../../core/utils/duration_format.dart';
 import '../../../shared/app_colors.dart';
-import '../../../shared/fire_level.dart';
+import '../../../shared/widgets/animated_fire.dart';
 
 // 홈 맨 위의 불꽃과 이번 주 총 운동 시간.
 class WeeklySummary extends StatelessWidget {
@@ -18,13 +18,8 @@ class WeeklySummary extends StatelessWidget {
 
     return Column(
       children: [
-        // TODO: 불꽃에 애니메이션 적용
-        // 흰색 아이콘에 이번 주 운동량에 따른 불꽃 색을 입힌다.
-        Image.asset(
-          'assets/img/icon/icon_wh.png',
-          width: 96,
-          color: fireColorForSeconds(stats?.totalSeconds ?? 0),
-        ),
+        // 이번 주 운동량에 따른 색으로 타오르는 불꽃.
+        AnimatedFire(seconds: stats?.totalSeconds ?? 0, width: 96),
         const SizedBox(height: 8),
         Text(
           formatSeconds(stats?.totalSeconds ?? 0),

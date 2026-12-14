@@ -7,7 +7,7 @@ import '../../core/services/stats_service.dart';
 import '../../core/services/workout_session.dart';
 import '../../core/utils/duration_format.dart';
 import '../../shared/app_colors.dart';
-import '../../shared/fire_level.dart';
+import '../../shared/widgets/animated_fire.dart';
 
 const _cheerText = '열정이 열심히 불타고 있어요!!';
 
@@ -222,12 +222,11 @@ class _RunningBody extends StatelessWidget {
     return Column(
       children: [
         const Spacer(flex: 3),
-        Image.asset(
-          // 흰색 아이콘에 홈과 같은 기준의 불꽃 색을 입힌다.
-          // 이번 주에 이미 한 시간에 지금 하는 운동 시간을 더해서 정한다.
-          'assets/img/icon/icon_wh.png',
+        // 홈과 같은 기준으로 타오르는 불꽃. 이번 주에 이미 한 시간에
+        // 지금 하는 운동 시간을 더해서 단계를 정한다.
+        AnimatedFire(
+          seconds: weeklySeconds + session.elapsed.inSeconds,
           width: 72,
-          color: fireColorForSeconds(weeklySeconds + session.elapsed.inSeconds),
         ),
         const SizedBox(height: 20),
         Text(
