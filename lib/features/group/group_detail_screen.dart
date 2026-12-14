@@ -9,6 +9,7 @@ import '../../core/models/group_feed.dart';
 import '../../core/services/group_service.dart';
 import '../../core/services/kakao_share_service.dart';
 import '../../core/services/profile_controller.dart';
+import '../../core/services/wake_up_service.dart';
 import '../../shared/app_colors.dart';
 import '../../shared/widgets/app_dialog.dart';
 import '../../shared/widgets/app_dropdown_menu.dart';
@@ -33,6 +34,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   Group? _group;
   GroupFeed? _feed;
   bool _isLoading = true;
+
+  // 오늘 내가 깨운 친구들, 그리고 지금 알림을 보내는 중인 친구들.
+  final Set<String> _wokenIds = {};
+  final Set<String> _wakingIds = {};
   String? _loadError;
 
   @override
@@ -51,11 +56,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       final results = await Future.wait([
         GroupService.instance.fetchOne(widget.groupId),
         GroupService.instance.fetchFeed(widget.groupId),
+        // 실패해도 빈 목록이 와서 그룹 화면은 그대로 뜬다.
+        WakeUpService.instance.fetchWokenToday(widget.groupId),
       ]);
       if (!mounted) return;
       setState(() {
         _group = results[0] as Group;
         _feed = results[1] as GroupFeed;
+        _wokenIds
+          ..clear()
+          ..addAll(results[2] as Set<String>);
         _isLoading = false;
       });
     } catch (e) {
@@ -64,6 +74,33 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         _loadError = '$e';
         _isLoading = false;
       });
+    }
+  }
+
+  // 아직 운동을 안 올린 친구에게 푸시 알림을 보낸다. 같은 친구는 하루 한 번.
+  Future<void> _wakeUp(GroupMember member) async {
+    if (_wokenIds.contains(member.id)) {
+      _showSnack('오늘은 이미 ${member.nickname}님을 깨웠어요');
+      return;
+    }
+    if (!_wakingIds.add(member.id)) return;
+
+    try {
+      await WakeUpService.instance.wakeUp(
+        groupId: widget.groupId,
+        targetId: member.id,
+      );
+      if (!mounted) return;
+      setState(() => _wokenIds.add(member.id));
+      _showSnack('${member.nickname}님을 깨웠어요');
+    } on AlreadyWokenException {
+      if (!mounted) return;
+      setState(() => _wokenIds.add(member.id));
+      _showSnack('오늘은 이미 ${member.nickname}님을 깨웠어요');
+    } catch (e) {
+      _showSnack('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      _wakingIds.remove(member.id);
     }
   }
 
@@ -379,6 +416,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           isMe: isMe,
           isOwner: member.id == group.ownerId,
           themeColor: visibleColor(context, group.color),
+          // 내가 오늘 올려서 피드가 열려 있고, 이 친구는 아직 안 올렸을 때만 깨울 수 있다.
+          onWakeUp: !isMe && share == null && !feed.isLocked
+              ? () => _wakeUp(member)
+              : null,
+          isWokenByMe: _wokenIds.contains(member.id),
           onTap: () {
             if (share != null) {
               // 이 멤버가 오늘 올린 기록 전체를 넘겨 볼 수 있게 넘긴다.

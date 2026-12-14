@@ -20,6 +20,7 @@ const _lockedOverlayAlpha = 0.75;
 
 const _whiteIcon = 'assets/img/icon/icon_wh.png';
 const _lockIcon = 'assets/img/icon/lock.png';
+const _wakeUpIcon = 'assets/img/icon/alert.png';
 
 // 카드가 보여주는 상태.
 enum _CardState {
@@ -47,6 +48,8 @@ class MemberCard extends StatelessWidget {
     required this.isOwner,
     required this.themeColor,
     required this.onTap,
+    this.onWakeUp,
+    this.isWokenByMe = false,
   });
 
   final GroupMember member;
@@ -64,6 +67,13 @@ class MemberCard extends StatelessWidget {
   final Color themeColor;
 
   final VoidCallback onTap;
+
+  // 아직 운동을 안 올린 친구를 깨우는(푸시 알림을 보내는) 동작.
+  // 내가 오늘 올려서 누가 안 올렸는지 보일 때만 넘겨받고, null이면 아이콘이 없다.
+  final VoidCallback? onWakeUp;
+
+  // 오늘 이미 깨웠으면 아이콘을 흐리게 보여준다(같은 친구는 하루 한 번).
+  final bool isWokenByMe;
 
   _CardState get _state {
     if (share != null) return _CardState.photo;
@@ -205,9 +215,19 @@ class MemberCard extends StatelessWidget {
       case _CardState.mineEmpty:
         return Text('눌러서 운동 시작', style: labelStyle);
       case _CardState.empty:
-        return Text(
+        final sleeping = Text(
           'zzz',
           style: labelStyle.copyWith(fontSize: 24, letterSpacing: 1.5),
+        );
+        final wakeUp = onWakeUp;
+        if (wakeUp == null) return sleeping;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _WakeUpButton(isWoken: isWokenByMe, onPressed: wakeUp),
+            const SizedBox(height: 6),
+            sleeping,
+          ],
         );
       case _CardState.photo:
         final comment = share!.comment;
@@ -251,6 +271,36 @@ class MemberCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// 잠자는 친구 카드 위의 확성기 버튼. 누르면 그 친구에게 푸시 알림이 간다.
+// 손가락으로 누르기 쉽도록 아이콘보다 넓은 범위를 눌림 영역으로 잡는다.
+class _WakeUpButton extends StatelessWidget {
+  const _WakeUpButton({required this.isWoken, required this.onPressed});
+
+  final bool isWoken;
+  final VoidCallback onPressed;
+
+  static const double _iconSize = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: isWoken ? '오늘은 이미 깨웠어요' : '깨우기 알림 보내기',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Opacity(
+            opacity: isWoken ? 0.35 : 1,
+            child: Image.asset(_wakeUpIcon, width: _iconSize),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,8 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    // 아래에서 google-services.json이 있을 때만 적용한다.
+    id("com.google.gms.google-services") apply false
 }
 
 android {
@@ -11,6 +13,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications(앱이 켜져 있을 때 푸시 알림 표시)가 요구한다.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -41,4 +45,14 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// 파이어베이스 콘솔에서 받은 google-services.json을 android/app/에 넣어야 푸시 알림이 켜진다.
+// 파일이 없을 때도 빌드는 되도록, 있을 때만 플러그인을 적용한다(앱에서는 푸시만 꺼진다).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 푸시 알림 아이콘의 기본 색(fire_orange). 서버가 그룹 색을 보내면 그 색이 쓰인다. -->
+    <color name="notification_default">#FF7B00</color>
+</resources>

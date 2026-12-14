@@ -6,6 +6,7 @@ import '../../core/models/group.dart';
 import '../../core/models/weekly_stats.dart';
 import '../../core/models/category.dart';
 import '../../core/services/invite_link_controller.dart';
+import '../../core/services/push_service.dart';
 import '../../core/services/category_service.dart';
 import '../../core/services/group_service.dart';
 import '../../core/services/stats_service.dart';
@@ -72,6 +73,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // 로그인을 거쳐 홈이 처음 만들어질 때 이미 초대가 기다리고 있다.
     InviteLinkController.instance.addListener(_handlePendingInvite);
     WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingInvite());
+    // 푸시 알림을 눌러서 들어왔으면 알림 페이지를 연다. 앱이 꺼져 있었다면
+    // 로그인을 거쳐 홈이 처음 만들어질 때 이미 요청이 기다리고 있다.
+    PushService.instance.openRequested.addListener(_handlePushOpen);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handlePushOpen());
     // 운동 중에 앱을 껐다 켠 경우, 홈에 머무르지 않고 바로 타이머로 돌려보낸다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -97,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     InviteLinkController.instance.removeListener(_handlePendingInvite);
+    PushService.instance.openRequested.removeListener(_handlePushOpen);
     _pageController.dispose();
     super.dispose();
   }
@@ -181,6 +187,13 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       _showMessage('$e');
     }
+  }
+
+  void _handlePushOpen() {
+    final request = PushService.instance.openRequested;
+    if (!mounted || !request.value) return;
+    request.value = false;
+    context.push('/notifications');
   }
 
   // 초대 링크: 그룹 정보 확인 -> [참여하기] -> 한 번 더 확인 -> 참여 -> 그룹 화면.

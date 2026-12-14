@@ -18,11 +18,20 @@ String _framePath(int level, int frame) =>
 // 운동 시간이 0초면 불이 꺼진 회색 로고가 멈춰 있고, 1초부터는 단계별 색의
 // 프레임을 이어 붙여 반복한다.
 class AnimatedFire extends StatefulWidget {
-  const AnimatedFire({super.key, required this.seconds, required this.width});
+  const AnimatedFire({
+    super.key,
+    required this.seconds,
+    required this.width,
+    this.paused = false,
+  });
 
   // 불꽃 단계를 정하는 운동 시간(초). 홈에서는 이번 주 누적이다.
   final int seconds;
   final double width;
+
+  // true면 지금 보이는 프레임에서 멈추고, false가 되면 그 프레임부터 이어서 움직인다.
+  // 운동 타이머를 일시정지했을 때 쓴다.
+  final bool paused;
 
   @override
   State<AnimatedFire> createState() => _AnimatedFireState();
@@ -43,7 +52,7 @@ class _AnimatedFireState extends State<AnimatedFire>
   @override
   void initState() {
     super.initState();
-    if (_level > 0) _controller.repeat();
+    _syncAnimation();
   }
 
   @override
@@ -56,9 +65,16 @@ class _AnimatedFireState extends State<AnimatedFire>
   void didUpdateWidget(AnimatedFire oldWidget) {
     super.didUpdateWidget(oldWidget);
     _precacheFrames();
-    if (_level > 0 && !_controller.isAnimating) {
+    _syncAnimation();
+  }
+
+  // 불이 켜져 있고 일시정지가 아닐 때만 돌린다. 멈출 때는 stop()이라 지금 프레임이
+  // 그대로 남고, 다시 돌릴 때 repeat()가 그 자리에서 이어서 시작한다.
+  void _syncAnimation() {
+    final shouldAnimate = _level > 0 && !widget.paused;
+    if (shouldAnimate && !_controller.isAnimating) {
       _controller.repeat();
-    } else if (_level == 0 && _controller.isAnimating) {
+    } else if (!shouldAnimate && _controller.isAnimating) {
       _controller.stop();
     }
   }

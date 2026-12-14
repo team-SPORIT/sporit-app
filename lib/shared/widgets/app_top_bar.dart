@@ -9,7 +9,7 @@ import 'app_dropdown_menu.dart';
 // 상단바의 + 버튼을 눌렀을 때 고를 수 있는 동작.
 enum TopBarAddAction { joinGroup, createGroup }
 
-// 홈 등 메인 화면들이 공통으로 쓰는 상단바. 로고 / 추가 버튼 / 프로필 순으로 배치한다.
+// 홈 등 메인 화면들이 공통으로 쓰는 상단바. 로고 / 알림 / 추가 버튼 / 프로필 순으로 배치한다.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   const AppTopBar({super.key, this.onAddPressed});
 
@@ -41,6 +41,11 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                 width: 116,
               ),
               const Spacer(),
+              _NotificationButton(
+                color: isDark ? AppColors.bg9 : AppColors.bg0,
+                onPressed: () => context.push('/notifications'),
+              ),
+              const SizedBox(width: 4),
               _AddButton(onSelected: onAddPressed, isDark: isDark),
               const SizedBox(width: 12),
               _ProfileButton(onPressed: () => context.push('/mypage')),
@@ -48,6 +53,23 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// 받은 알림(친구가 깨운 알림) 목록으로 가는 종 버튼.
+class _NotificationButton extends StatelessWidget {
+  const _NotificationButton({required this.color, required this.onPressed});
+
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: '알림',
+      icon: Icon(Icons.notifications_rounded, size: 26, color: color),
     );
   }
 }

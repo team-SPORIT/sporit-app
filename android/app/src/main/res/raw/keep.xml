@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림 아이콘은 코드에서 이름으로만 찾아서, 릴리스 빌드가 안 쓰는 리소스로 보고 지우지 않게 남긴다 -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_sporit" />

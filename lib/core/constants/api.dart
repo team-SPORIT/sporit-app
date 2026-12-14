@@ -27,4 +27,12 @@ class Api {
   static String get categories => '$baseUrl/categories';
   static String get categoryColors => '$baseUrl/categories/colors';
   static String categoryById(String id) => '$baseUrl/categories/$id';
+
+  // 푸시 알림·깨우기
+  static String get pushRegistrations => '$baseUrl/push-registrations';
+  static String get notifications => '$baseUrl/notifications';
+  static String groupWakeUps(String groupId) =>
+      '$baseUrl/groups/$groupId/wake-ups';
+  static String groupWakeUpsToday(String groupId) =>
+      '$baseUrl/groups/$groupId/wake-ups/today';
 }

@@ -41,6 +41,21 @@
                 <data android:scheme="kakaoce296b3e48ab2c7b2f96bfd548e3677f" android:host="kakaolink"/>
             </intent-filter>
         </activity>
+        <!-- 푸시 알림(FCM) 기본값. 서버가 알림마다 그룹 색과 채널을 보내지만,
+             빠졌을 때도 상태바 아이콘이 흰 네모로 나오지 않도록 지정해 둔다. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_sporit" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_default" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="wake_up" />
+        <!-- 푸시 기기 등록을 FCM 토큰 대신 FID(register/onRegistered)로 한다. 이 값이 없으면 등록이 막힌다 -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
