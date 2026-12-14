@@ -12,6 +12,7 @@ import '../constants/api.dart';
 import '../models/profile.dart';
 import '../routes/app_router.dart';
 import 'profile_controller.dart';
+import 'push_service.dart';
 import 'splash_gate.dart';
 
 class AuthService {
@@ -58,6 +59,8 @@ class AuthService {
 
       try {
         final isNew = await syncProfile();
+        // 이 기기로 친구 깨우기 알림을 받을 수 있게 등록한다(권한 팝업이 뜰 수 있다).
+        unawaited(PushService.instance.registerDevice());
         // 스플래시가 /login으로 덮어쓰지 않도록, 기다리기 전에 먼저 선점한다.
         SplashGate.instance.claimNavigation();
         await SplashGate.instance.wait();
@@ -147,6 +150,8 @@ class AuthService {
     // 다음 사용자가 로그인해 동기화가 끝나기 전까지 이전 사용자의 프로필이
     // 상단바에 남아 보이지 않도록 지운다.
     ProfileController.instance.value = null;
+    // 서버 요청에 로그인 정보가 필요해서 로그아웃보다 먼저 한다.
+    await PushService.instance.unregisterDevice();
     await _client.auth.signOut();
   }
 }

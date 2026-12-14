@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/kakao_share_service.dart';
+import 'core/services/push_service.dart';
 import 'core/services/splash_gate.dart';
 import 'core/services/workout_session.dart';
 
@@ -21,6 +22,9 @@ Future<void> main() async {
   await KakaoShareService.instance.init();
   // 카카오톡 초대 링크("스포릿 열기")로 들어온 초대를 받는다.
   KakaoShareService.instance.listenForInviteLinks();
+
+  // 친구가 깨울 때 오는 푸시 알림(안드로이드). 파이어베이스 설정 파일이 없으면 건너뛴다.
+  await PushService.instance.init();
 
   // 운동 중에 앱을 껐다 켜도 이어서 보여줄 수 있도록 되살린다.
   await WorkoutSessionController.instance.load();

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "235429896224",
+    "project_id": "sporit-44116",
+    "storage_bucket": "sporit-44116.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:235429896224:android:d775625861653d00e89c45",
+        "android_client_info": {
+          "package_name": "com.example.sporit_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "235429896224-4ron59lgh3vj6lv68e2k61j20onl40o2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sporit_app",
+            "certificate_hash": "17f8450b074fb9aed4a2d5852406eb029995e89c"
+          }
+        },
+        {
+          "client_id": "235429896224-v6et53osf4rtlbo9cegtvpbfvao04jeo.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC_eFXR2vl0ToDM-AEJ8nrq8athlQxsIlk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "235429896224-v6et53osf4rtlbo9cegtvpbfvao04jeo.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

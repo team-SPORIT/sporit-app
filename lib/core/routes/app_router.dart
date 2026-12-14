@@ -6,6 +6,7 @@ import '../../features/auth/login_screen.dart';
 import '../../features/auth/info_screen.dart';
 import '../../features/home/home_screen.dart' show HomeScreen, HomeTab;
 import '../../features/mypage/mypage_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../core/models/group_feed.dart';
 import '../../features/exercise/exercise_detail_screen.dart';
 import '../../features/group/group_detail_screen.dart';
@@ -118,6 +119,10 @@ final router = GoRouter(
     GoRoute(
       path: '/mypage',
       pageBuilder: (context, state) => instantPage(state, const MypageScreen()),
+    ),
+    GoRoute(
+      path: '/notifications',
+      builder: (context, state) => const NotificationsScreen(),
     ),
   ],
 );
