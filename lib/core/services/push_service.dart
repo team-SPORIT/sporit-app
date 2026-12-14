@@ -82,6 +82,7 @@ class PushService {
       // 앱이 켜질 때마다, 그리고 FID가 바뀔 때마다 불린다.
       // 로그인 전이면 올리기가 실패하는데, 로그인 뒤 registerDevice()에서 다시 올린다.
       FirebaseMessaging.instance.onRegistered.listen((fid) {
+        debugPrint('푸시 FID 받음: ${_shortFid(fid)}');
         _fid = fid;
         unawaited(_uploadFid(fid));
       });
@@ -109,7 +110,10 @@ class PushService {
 
     try {
       final settings = await FirebaseMessaging.instance.requestPermission();
-      if (settings.authorizationStatus == AuthorizationStatus.denied) return;
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        debugPrint('푸시 등록 안 함: 알림 권한이 거부돼 있어요');
+        return;
+      }
 
       // 등록이 끝나면 onRegistered로 FID가 와서 위의 구독이 올린다.
       // 이미 앱을 켤 때 받아둔 FID가 있으면 그것도 지금 바로 올린다.
@@ -151,9 +155,11 @@ class PushService {
         headers: AuthService.instance.authHeaders(json: true),
         body: jsonEncode({'fid': fid, 'platform': 'android'}),
       );
-      if (response.statusCode >= 400) {
-        debugPrint('푸시 등록 실패 (${response.statusCode})');
-      }
+      debugPrint(
+        response.statusCode >= 400
+            ? '푸시 등록 실패 (${response.statusCode}): ${_shortFid(fid)}'
+            : '푸시 등록 완료: ${_shortFid(fid)}',
+      );
     } catch (e) {
       // 아직 로그인 전이면 로그인 정보가 없어서 여기로 온다. 로그인 뒤 다시 올린다.
       debugPrint('푸시 등록 보류: $e');
@@ -163,6 +169,7 @@ class PushService {
   // 앱을 보고 있을 때는 안드로이드가 알림을 띄워주지 않아서 직접 띄운다.
   // 앱이 꺼져 있거나 뒤에 있을 때는 서버가 보낸 내용 그대로 안드로이드가 띄운다.
   void _showWhileOpen(RemoteMessage message) {
+    debugPrint('푸시 받음(앱 켜진 상태): ${message.notification?.title}');
     receivedCount.value++;
 
     final notification = message.notification;
@@ -189,4 +196,8 @@ class PushService {
       ),
     );
   }
+
+  // 로그에는 FID 앞부분만 남긴다.
+  String _shortFid(String fid) =>
+      fid.length <= 8 ? fid : '${fid.substring(0, 8)}…';
 }
