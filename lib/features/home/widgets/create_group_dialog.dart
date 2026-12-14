@@ -11,27 +11,42 @@ import '../../../shared/widgets/exercise_chip.dart';
 const _minMembers = 2;
 const _maxMembers = 50;
 
-// 그룹 이름, 인원, 올릴 수 있는 종목, 색을 한 번에 입력받는 다이얼로그.
-class CreateGroupDialog extends StatefulWidget {
-  const CreateGroupDialog({super.key});
+// 서버의 종목 이름이 VARCHAR(30)이다.
+const _maxExerciseNameLength = 30;
 
-  static Future<
-    ({
-      String name,
-      int maxMembers,
-      String colorKey,
-      List<String> exerciseNames,
-    })?
-  >
-  show(BuildContext context) {
-    return showDialog<
-      ({
-        String name,
-        int maxMembers,
-        String colorKey,
-        List<String> exerciseNames,
-      })
-    >(context: context, builder: (_) => const CreateGroupDialog());
+// 다이얼로그가 돌려주는 값. 수정 모드에서 이름·인원은 바꿀 수 없어서 원래 값 그대로다.
+typedef GroupFormResult = ({
+  String name,
+  int maxMembers,
+  String colorKey,
+  List<String> exerciseNames,
+});
+
+// 그룹 이름, 인원, 올릴 수 있는 종목, 색을 한 번에 입력받는 다이얼로그.
+// [initial]을 주면 그룹 정보 수정 모드가 된다: 원래 값이 채워지고, 서버가
+// 아직 이름·인원 변경을 받지 않아서 이름은 보기만 하고 인원 칸은 숨긴다.
+class CreateGroupDialog extends StatefulWidget {
+  const CreateGroupDialog({super.key, this.initial});
+
+  final GroupFormResult? initial;
+
+  // 그룹 정보 수정. 바꾼 값을 돌려주고, 취소하면 null.
+  static Future<GroupFormResult?> showEdit(
+    BuildContext context, {
+    required GroupFormResult initial,
+  }) {
+    return showDialog<GroupFormResult>(
+      context: context,
+      builder: (_) => CreateGroupDialog(initial: initial),
+    );
+  }
+
+  // 새 그룹 만들기. 입력한 값을 돌려주고, 취소하면 null.
+  static Future<GroupFormResult?> show(BuildContext context) {
+    return showDialog<GroupFormResult>(
+      context: context,
+      builder: (_) => const CreateGroupDialog(),
+    );
   }
 
   @override
@@ -47,9 +62,13 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
   final List<String> _exerciseNames = [];
   int _colorIndex = 0;
 
+  bool get _isEdit => widget.initial != null;
+
   int? get _members => int.tryParse(_membersController.text.trim());
 
   bool get _canSubmit {
+    // 수정 모드는 이름·인원을 건드리지 않으므로 언제든 저장할 수 있다.
+    if (_isEdit) return true;
     final members = _members;
     return _nameController.text.trim().isNotEmpty &&
         members != null &&
@@ -60,6 +79,16 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initial;
+    if (initial != null) {
+      _nameController.text = initial.name;
+      _membersController.text = '${initial.maxMembers}';
+      _exerciseNames.addAll(initial.exerciseNames);
+      final index = appPalette.indexWhere(
+        (entry) => entry.key == initial.colorKey,
+      );
+      if (index >= 0) _colorIndex = index;
+    }
     // 완료 버튼을 켜고 끄기 위해 입력을 따라간다.
     _nameController.addListener(_handleChanged);
     _membersController.addListener(_handleChanged);
@@ -77,22 +106,37 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
     super.dispose();
   }
 
+  // 입력칸의 글자를 종목으로 옮긴다. "배드민턴, 농구"처럼 쉼표로 이어 쓰면
+  // 각각 따로 넣는다. 같은 이름은 두 번 넣지 않는다.
   void _addExercise() {
-    final name = _exerciseController.text.trim();
-    if (name.isEmpty) return;
-    // 같은 이름을 두 번 넣지 않는다.
-    if (_exerciseNames.contains(name)) {
-      _exerciseController.clear();
-      return;
-    }
+    final names = _splitExerciseNames(_exerciseController.text);
     setState(() {
-      _exerciseNames.add(name);
+      for (final name in names) {
+        if (!_exerciseNames.contains(name)) _exerciseNames.add(name);
+      }
       _exerciseController.clear();
     });
   }
 
+  // 쉼표(, ， 、)로 나누고, 앞뒤 공백을 지우고 연속 공백은 하나로 줄인다(서버와 같은 정리).
+  // 서버가 종목 이름을 30자까지만 받아서 넘는 부분은 자른다.
+  static List<String> _splitExerciseNames(String text) {
+    return text
+        .split(RegExp(r'[,，、]'))
+        .map((name) => name.trim().replaceAll(RegExp(r'\s+'), ' '))
+        .where((name) => name.isNotEmpty)
+        .map(
+          (name) => name.length > _maxExerciseNameLength
+              ? name.substring(0, _maxExerciseNameLength).trim()
+              : name,
+        )
+        .toList();
+  }
+
   void _submit() {
     if (!_canSubmit) return;
+    // +를 누르지 않고 입력칸에 남겨둔 종목도 빠뜨리지 않고 넣는다.
+    _addExercise();
     Navigator.pop(context, (
       name: _nameController.text.trim(),
       maxMembers: _members!,
@@ -107,7 +151,7 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
     final textColor = isDark ? AppColors.bg9 : AppColors.bg1;
 
     return AppDialog(
-      title: '그룹을 만들어 주세요',
+      title: _isEdit ? '그룹 정보 변경' : '그룹을 만들어 주세요',
       actions: [
         AppPillButton(
           label: '취소',
@@ -117,7 +161,7 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
           onPressed: () => Navigator.pop(context),
         ),
         AppPillButton(
-          label: '완료',
+          label: _isEdit ? '저장' : '완료',
           textColor: Theme.of(context).colorScheme.onPrimary,
           fillColor: _canSubmit
               ? Theme.of(context).colorScheme.primary
@@ -136,15 +180,19 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
             textColor: textColor,
             // 서버의 name 컬럼이 VARCHAR(50)이라 입력도 같은 길이로 제한한다.
             maxLength: 50,
+            // TODO: 서버가 그룹 이름 변경을 받게 되면 수정 모드에서도 열어준다.
+            enabled: !_isEdit,
           ),
-          const SizedBox(height: 12),
-          _DialogField(
-            controller: _membersController,
-            hintText: '인원 ($_minMembers~$_maxMembers)',
-            textColor: textColor,
-            maxLength: 2,
-            isNumber: true,
-          ),
+          if (!_isEdit) ...[
+            const SizedBox(height: 12),
+            _DialogField(
+              controller: _membersController,
+              hintText: '인원 ($_minMembers~$_maxMembers)',
+              textColor: textColor,
+              maxLength: 2,
+              isNumber: true,
+            ),
+          ],
           const SizedBox(height: 16),
           _FieldLabel(label: '종목 (안 적으면 전체 허용)', textColor: textColor),
           if (_exerciseNames.isNotEmpty) ...[
@@ -166,8 +214,9 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
             controller: _exerciseController,
             hintText: '배드민턴, 농구',
             textColor: textColor,
-            // 서버의 종목 이름이 VARCHAR(30)이라 같은 길이로 제한한다.
-            maxLength: 30,
+            // 쉼표로 여러 개를 한 번에 적을 수 있어서 넉넉히 둔다.
+            // 종목 하나의 길이(30자)는 넣을 때 따로 맞춘다.
+            maxLength: 200,
             onSubmitted: _addExercise,
             suffix: _AddNameButton(onTap: _addExercise, textColor: textColor),
           ),
@@ -180,7 +229,7 @@ class _CreateGroupDialogState extends State<CreateGroupDialog> {
             children: [
               for (var i = 0; i < appPalette.length; i++)
                 _ColorDot(
-                  color: appPalette[i].color,
+                  color: visibleColor(context, appPalette[i].color),
                   isSelected: i == _colorIndex,
                   ringColor: textColor,
                   onTap: () => setState(() => _colorIndex = i),
@@ -219,6 +268,7 @@ class _DialogField extends StatelessWidget {
     required this.textColor,
     required this.maxLength,
     this.isNumber = false,
+    this.enabled = true,
     this.onSubmitted,
     this.suffix,
   });
@@ -228,6 +278,7 @@ class _DialogField extends StatelessWidget {
   final Color textColor;
   final int maxLength;
   final bool isNumber;
+  final bool enabled;
   final VoidCallback? onSubmitted;
   final Widget? suffix;
 
@@ -241,6 +292,7 @@ class _DialogField extends StatelessWidget {
 
     return TextField(
       controller: controller,
+      enabled: enabled,
       maxLength: maxLength,
       keyboardType: isNumber ? TextInputType.number : TextInputType.text,
       inputFormatters: isNumber
@@ -251,7 +303,8 @@ class _DialogField extends StatelessWidget {
       style: TextStyle(
         fontSize: 14,
         fontWeight: FontWeight.w500,
-        color: textColor,
+        // 고칠 수 없는 칸은 흐리게 보여준다.
+        color: enabled ? textColor : AppColors.bg4,
       ),
       decoration: InputDecoration(
         hintText: hintText,
@@ -266,6 +319,7 @@ class _DialogField extends StatelessWidget {
         ),
         enabledBorder: border,
         focusedBorder: border,
+        disabledBorder: border,
         counterText: '',
         suffixIcon: suffix,
         suffixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),

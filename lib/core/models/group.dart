@@ -10,7 +10,9 @@ class Group {
     required this.maxMembers,
     required this.memberCount,
     required this.inviteCode,
+    required this.colorKey,
     required this.colorHex,
+    required this.ownerId,
     this.lastSharedAt,
     required this.members,
   });
@@ -25,8 +27,14 @@ class Group {
   // 다른 사람을 초대할 때 쓰는 8자리 코드
   final String inviteCode;
 
+  // 그룹 색의 팔레트 키(예: 'blue'). 색을 바꿀 때 이 키로 보낸다.
+  final String colorKey;
+
   // 서버가 팔레트 키와 함께 hex도 내려준다.
   final String? colorHex;
+
+  // 그룹장의 유저 id
+  final String ownerId;
 
   // 이 그룹에 마지막으로 기록이 올라온 시각. 아직 없으면 null.
   final DateTime? lastSharedAt;
@@ -47,7 +55,9 @@ class Group {
       maxMembers: json['max_members'] as int? ?? 0,
       memberCount: json['memberCount'] as int? ?? members.length,
       inviteCode: json['invite_code'] as String? ?? '',
+      colorKey: json['color'] as String? ?? '',
       colorHex: json['colorHex'] as String?,
+      ownerId: json['owner_id'] as String? ?? '',
       lastSharedAt: DateTime.tryParse(json['last_shared_at'] as String? ?? ''),
       members: members,
     );

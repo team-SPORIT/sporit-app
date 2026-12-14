@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -326,7 +327,7 @@ class _MypageScreenState extends State<MypageScreen> {
               for (final exercise in _exercises)
                 ExerciseChip(
                   label: exercise.name,
-                  color: exercise.color,
+                  color: visibleColor(context, exercise.color),
                   isDeleting: _deletingIds.contains(exercise.id),
                   onDelete: () => _handleDeleteExercise(exercise),
                 ),

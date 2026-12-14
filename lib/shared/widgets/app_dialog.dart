@@ -10,11 +10,15 @@ class AppDialog extends StatelessWidget {
     required this.title,
     required this.actions,
     this.content,
+    this.stackActions = false,
   });
 
   final String title;
   final List<Widget> actions;
   final Widget? content;
+
+  // true면 버튼을 가로로 나누지 않고 위아래로 쌓는다(버튼마다 가로를 꽉 채움).
+  final bool stackActions;
 
   @override
   Widget build(BuildContext context) {
@@ -49,14 +53,24 @@ class AppDialog extends StatelessWidget {
               Flexible(child: SingleChildScrollView(child: content!)),
               const SizedBox(height: 16),
             ],
-            Row(
-              children: [
-                for (final (index, action) in actions.indexed) ...[
-                  if (index > 0) const SizedBox(width: 12),
-                  Expanded(child: action),
+            if (stackActions)
+              Column(
+                children: [
+                  for (final (index, action) in actions.indexed) ...[
+                    if (index > 0) const SizedBox(height: 10),
+                    action,
+                  ],
                 ],
-              ],
-            ),
+              )
+            else
+              Row(
+                children: [
+                  for (final (index, action) in actions.indexed) ...[
+                    if (index > 0) const SizedBox(width: 12),
+                    Expanded(child: action),
+                  ],
+                ],
+              ),
           ],
         ),
       ),

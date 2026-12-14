@@ -1,9 +1,11 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/models/group.dart';
 import '../../core/models/weekly_stats.dart';
 import '../../core/models/category.dart';
+import '../../core/services/invite_link_controller.dart';
 import '../../core/services/category_service.dart';
 import '../../core/services/group_service.dart';
 import '../../core/services/stats_service.dart';
@@ -12,6 +14,7 @@ import '../../shared/app_colors.dart';
 import '../../shared/widgets/app_input_dialog.dart';
 import '../../shared/widgets/app_top_bar.dart';
 import 'widgets/create_group_dialog.dart';
+import 'widgets/group_invite_dialog.dart';
 import 'widgets/group_card.dart';
 import 'widgets/weekly_summary.dart';
 import '../calendar/calendar_screen.dart';
@@ -59,9 +62,16 @@ class _HomeScreenState extends State<HomeScreen> {
   final Map<String, List<String>> _groupExercises = {};
   bool _isLoading = true;
 
+  // 초대 안내를 띄우고 있는 중인지. 링크가 연달아 들어와도 겹쳐 띄우지 않는다.
+  bool _isHandlingInvite = false;
+
   @override
   void initState() {
     super.initState();
+    // 카카오톡 초대 링크로 들어온 초대를 처리한다. 앱이 꺼져 있다가 링크로 열렸다면
+    // 로그인을 거쳐 홈이 처음 만들어질 때 이미 초대가 기다리고 있다.
+    InviteLinkController.instance.addListener(_handlePendingInvite);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handlePendingInvite());
     // 운동 중에 앱을 껐다 켠 경우, 홈에 머무르지 않고 바로 타이머로 돌려보낸다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -86,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    InviteLinkController.instance.removeListener(_handlePendingInvite);
     _pageController.dispose();
     super.dispose();
   }
@@ -169,6 +180,39 @@ class _HomeScreenState extends State<HomeScreen> {
       await _load();
     } catch (e) {
       _showMessage('$e');
+    }
+  }
+
+  // 초대 링크: 그룹 정보 확인 -> [참여하기] -> 한 번 더 확인 -> 참여 -> 그룹 화면.
+  Future<void> _handlePendingInvite() async {
+    if (!mounted || _isHandlingInvite) return;
+    final invite = InviteLinkController.instance.take();
+    if (invite == null) return;
+
+    _isHandlingInvite = true;
+    try {
+      final confirmed = await GroupInviteDialog.confirm(context, invite);
+      if (!confirmed || !mounted) return;
+
+      String? groupId;
+      try {
+        groupId = await GroupService.instance.join(invite.code);
+      } on AlreadyJoinedException {
+        _showMessage('이미 참여한 그룹이에요');
+      }
+      await _load();
+      if (!mounted) return;
+
+      // 이미 멤버였다면 참여 응답에 id가 없으므로 내 그룹 목록에서 코드로 찾는다.
+      groupId ??= _groups
+          .where((group) => group.inviteCode == invite.code)
+          .firstOrNull
+          ?.id;
+      if (groupId != null) context.push('/group/$groupId');
+    } catch (e) {
+      _showMessage('$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      _isHandlingInvite = false;
     }
   }
 
@@ -308,7 +352,10 @@ class _HomeBody extends StatelessWidget {
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (context, index) {
                     final stats = byExercise[index];
-                    final color = _colorOf(stats.exerciseType);
+                    final color = visibleColor(
+                      context,
+                      _colorOf(stats.exerciseType),
+                    );
                     return WeeklyExerciseCard(
                       stats: stats,
                       color: color,

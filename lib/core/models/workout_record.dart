@@ -7,6 +7,7 @@ class WorkoutRecord {
     required this.recordDate,
     required this.startImageUrl,
     required this.endImageUrl,
+    this.createdAt,
     this.comment,
   });
 
@@ -19,6 +20,9 @@ class WorkoutRecord {
 
   final String startImageUrl;
   final String endImageUrl;
+
+  // 기록을 올린 시각. "N분 전"과 넘겨보기 순서에 쓴다.
+  final DateTime? createdAt;
   final String? comment;
 
   DateTime get date => DateTime.parse(recordDate);
@@ -36,6 +40,9 @@ class WorkoutRecord {
           .substring(0, 10),
       startImageUrl: json['startImageUrl'] as String? ?? '',
       endImageUrl: json['endImageUrl'] as String? ?? '',
+      createdAt: DateTime.tryParse(
+        json['createdAt'] as String? ?? '',
+      )?.toLocal(),
       comment: json['comment'] as String?,
     );
   }

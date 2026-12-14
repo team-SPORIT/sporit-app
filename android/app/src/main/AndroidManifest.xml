@@ -33,6 +33,13 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="io.supabase.sporit" android:host="login-callback"/>
             </intent-filter>
+            <!-- 카카오톡 공유 메시지의 "스포릿 열기" 버튼으로 앱을 열기 위한 주소 (kakao + 네이티브 앱 키) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="kakaoce296b3e48ab2c7b2f96bfd548e3677f" android:host="kakaolink"/>
+            </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

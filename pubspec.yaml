@@ -44,6 +44,7 @@ dependencies:
   http_parser: ^4.1.2
   camera: ^0.12.1
   path_provider: ^2.1.6
+  kakao_flutter_sdk_share: ^2.1.0
 
 dev_dependencies:
   flutter_test:

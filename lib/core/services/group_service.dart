@@ -43,8 +43,8 @@ class GroupService {
     return Group.fromJson(body as Map<String, dynamic>);
   }
 
-  // 초대 코드로 참여
-  Future<void> join(String code) async {
+  // 초대 코드로 참여. 참여한 그룹의 id를 돌려준다.
+  Future<String> join(String code) async {
     final response = await http.post(
       Uri.parse(Api.groupsJoin),
       headers: AuthService.instance.authHeaders(json: true),
@@ -56,7 +56,7 @@ class GroupService {
       throw Exception('없는 초대 코드예요');
     }
     if (response.statusCode == 409) {
-      throw Exception('이미 참여한 그룹이에요');
+      throw const AlreadyJoinedException();
     }
     if (response.statusCode == 400) {
       throw Exception('그룹 정원이 가득 찼어요');
@@ -64,6 +64,9 @@ class GroupService {
     if (response.statusCode >= 400) {
       throw Exception('그룹 참여에 실패했어요 (${response.statusCode})');
     }
+
+    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    return (body as Map<String, dynamic>)['id'].toString();
   }
 
   // 새 그룹 만들기. 만들어진 그룹 id를 돌려준다.
@@ -125,6 +128,25 @@ class GroupService {
     }
   }
 
+  // 그룹 색 변경 (그룹장만). colorKey는 팔레트 키(예: 'blue').
+  Future<void> updateColor({
+    required String groupId,
+    required String colorKey,
+  }) async {
+    final response = await http.patch(
+      Uri.parse(Api.groupById(groupId)),
+      headers: AuthService.instance.authHeaders(json: true),
+      body: jsonEncode({'color': colorKey}),
+    );
+
+    if (response.statusCode == 403) {
+      throw Exception('그룹장만 그룹 정보를 바꿀 수 있어요');
+    }
+    if (response.statusCode >= 400) {
+      throw Exception('그룹 색 변경에 실패했어요 (${response.statusCode})');
+    }
+  }
+
   // 그룹에 올릴 수 있는 종목 설정. allowAll이 false면 names에 적은 종목만 허용된다.
   Future<void> setExercises({
     required String groupId,
@@ -164,4 +186,13 @@ class GroupService {
           .toList(),
     );
   }
+}
+
+// 이미 멤버인 그룹에 다시 참여하려 한 경우. 초대 링크로 들어왔을 때는
+// 에러로 끝내지 않고 그 그룹으로 보내주기 위해 따로 구분한다.
+class AlreadyJoinedException implements Exception {
+  const AlreadyJoinedException();
+
+  @override
+  String toString() => 'Exception: 이미 참여한 그룹이에요';
 }

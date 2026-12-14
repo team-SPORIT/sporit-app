@@ -1,3 +1,4 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile.dart';
@@ -72,10 +73,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     for (final category in _categories) {
       if (category.name == exerciseType ||
           category.exerciseNames.contains(exerciseType)) {
-        return category.color;
+        return visibleColor(context, category.color);
       }
     }
-    return AppColors.ex_black;
+    return visibleColor(context, AppColors.ex_black);
   }
 
   Future<void> _refreshLoadedMonths() async {

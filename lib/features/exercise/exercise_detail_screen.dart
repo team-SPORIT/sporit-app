@@ -1,14 +1,15 @@
+import 'package:sporit_app/shared/app_palette.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/models/recent_records.dart';
 import '../../core/models/workout_record.dart';
 import '../../core/services/record_service.dart';
-import '../../core/utils/duration_format.dart';
+import '../../core/utils/kst_date.dart';
 import '../../shared/app_colors.dart';
+import '../../shared/widgets/record_pager.dart';
 
-// 보여줄 주의 개수. 가장 오른쪽이 이번 주다.
-// 선호 운동 하나의 기록을 주 단위로 넘겨 보는 화면.
+// 선호 운동 하나의 오늘 기록을 넘겨 보는 화면. 그룹 기록 상세와 같은 모양이고
+// 댓글만 없다. 처음에는 가장 최근 기록이 보인다.
 class ExerciseDetailScreen extends StatefulWidget {
   const ExerciseDetailScreen({
     super.key,
@@ -24,7 +25,8 @@ class ExerciseDetailScreen extends StatefulWidget {
 }
 
 class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
-  RecentRecords? _recent;
+  // 이 종목의 오늘 기록. 오래된 것부터 최신 순이다.
+  List<WorkoutRecord> _todayRecords = const [];
   bool _isLoading = true;
   String? _loadError;
 
@@ -45,8 +47,25 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
         exerciseType: widget.exerciseType,
       );
       if (!mounted) return;
+
+      // 서버는 최근 7일치를 주므로 오늘(KST) 것만 고른다.
+      final today = kstToday();
+      final todayKey =
+          '${today.year.toString().padLeft(4, '0')}-'
+          '${today.month.toString().padLeft(2, '0')}-'
+          '${today.day.toString().padLeft(2, '0')}';
+      final todayRecords =
+          recent.records
+              .where((record) => record.recordDate == todayKey)
+              .toList()
+            ..sort((a, b) {
+              final aAt = a.createdAt, bAt = b.createdAt;
+              if (aAt == null || bAt == null) return 0;
+              return aAt.compareTo(bAt);
+            });
+
       setState(() {
-        _recent = recent;
+        _todayRecords = todayRecords;
         _isLoading = false;
       });
     } catch (e) {
@@ -102,183 +121,56 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
               ),
             )
           // 그룹 게시물 상세와 같은 비율로 보이도록 여백을 맞춘다.
+          // 좌우 여백은 넘겨보기가 카드마다 따로 준다(넘길 때 카드 사이 틈).
           : SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 68),
-                child: _PeriodCard(
-                  // 기간은 서버가 정한 값을 그대로 쓴다. 앱에서 따로 계산하면
-                  // 서버가 담아준 기록과 기간 표시가 어긋난다.
-                  from: _recent?.from ?? '',
-                  to: _recent?.to ?? '',
-                  records: _recent?.records ?? const [],
-                  color: widget.color,
-                  textColor: textColor,
-                ),
+                padding: const EdgeInsets.fromLTRB(0, 20, 0, 68),
+                child: _todayRecords.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: const _EmptyTodayCard(),
+                      )
+                    : RecordPager(
+                        pages: [
+                          for (final record in _todayRecords)
+                            RecordPage(
+                              startImageUrl: record.startImageUrl,
+                              endImageUrl: record.endImageUrl,
+                              recordDate: record.recordDate,
+                              durationSec: record.durationSec,
+                              exerciseType: record.exerciseType,
+                              postedAt: record.createdAt,
+                              comment: record.comment,
+                            ),
+                        ],
+                        badgeColor: visibleColor(context, widget.color),
+                        badgeTextColor: AppColors.bg9,
+                      ),
               ),
             ),
     );
   }
 }
 
-// 최근 기록을 담은 카드. 마지막 기록의 시작 사진이 배경이고, 작은 사진이 끝 사진이다.
-class _PeriodCard extends StatefulWidget {
-  const _PeriodCard({
-    required this.from,
-    required this.to,
-    required this.records,
-    required this.color,
-    required this.textColor,
-  });
-
-  final String from;
-  final String to;
-  final List<WorkoutRecord> records;
-  final Color color;
-  final Color textColor;
-
-  @override
-  State<_PeriodCard> createState() => _PeriodCardState();
-}
-
-class _PeriodCardState extends State<_PeriodCard> {
-  bool _isEndPhotoBackground = false;
+// 오늘 이 종목 기록이 아직 없을 때의 빈 카드.
+class _EmptyTodayCard extends StatelessWidget {
+  const _EmptyTodayCard();
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final totalSeconds = widget.records.fold<int>(
-      0,
-      (sum, record) => sum + record.durationSec,
-    );
-    final latest = widget.records.isEmpty ? null : widget.records.first;
-
-    final backgroundUrl = latest == null
-        ? null
-        : (_isEndPhotoBackground ? latest.endImageUrl : latest.startImageUrl);
-    final thumbnailUrl = latest == null
-        ? null
-        : (_isEndPhotoBackground ? latest.startImageUrl : latest.endImageUrl);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Container(color: isDark ? AppColors.bg1 : AppColors.bg7),
-          if (backgroundUrl != null) ...[
-            Image.network(
-              backgroundUrl,
-              key: ValueKey(backgroundUrl),
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox.shrink(),
-            ),
-            // 사진 위 글씨가 묻히지 않도록 어둡게 덮는다.
-            Container(color: AppColors.bg0.withValues(alpha: 0.35)),
-          ],
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (latest?.comment case final comment?
-                    when comment.isNotEmpty) ...[
-                  Text(
-                    comment,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: backgroundUrl == null
-                          ? widget.textColor
-                          : AppColors.bg9,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Text(
-                  _periodLabel(widget.from, widget.to),
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: backgroundUrl == null
-                        ? AppColors.bg4
-                        : AppColors.bg8,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  formatSeconds(totalSeconds),
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: backgroundUrl == null
-                        ? widget.textColor
-                        : AppColors.bg9,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: widget.color,
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: Text(
-                    '${widget.records.length}회',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.bg9,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                if (thumbnailUrl != null)
-                  Align(
-                    alignment: Alignment.bottomRight,
-                    child: GestureDetector(
-                      // 작은 사진을 누르면 시작 사진과 끝 사진이 자리를 바꾼다.
-                      onTap: () => setState(
-                        () => _isEndPhotoBackground = !_isEndPhotoBackground,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          thumbnailUrl,
-                          key: ValueKey(thumbnailUrl),
-                          width: 110,
-                          height: 146,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                                width: 110,
-                                height: 146,
-                                color: AppColors.bg5,
-                              ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.bg1 : AppColors.bg7,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.center,
+      child: const Text(
+        '오늘은 아직 기록이 없어요',
+        style: TextStyle(fontSize: 14, color: AppColors.bg4),
       ),
     );
-  }
-
-  // "2026-10-18" -> "10/18"
-  String _periodLabel(String from, String to) {
-    String short(String date) {
-      if (date.length < 10) return '';
-      return '${int.parse(date.substring(5, 7))}/'
-          '${int.parse(date.substring(8, 10))}';
-    }
-
-    if (from.isEmpty || to.isEmpty) return '';
-    return '${short(from)} ~ ${short(to)}';
   }
 }

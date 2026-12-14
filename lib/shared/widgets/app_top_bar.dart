@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/models/profile.dart';
 import '../../core/services/profile_controller.dart';
 import '../app_colors.dart';
+import 'app_dropdown_menu.dart';
 
 // 상단바의 + 버튼을 눌렀을 때 고를 수 있는 동작.
 enum TopBarAddAction { joinGroup, createGroup }
@@ -57,73 +58,15 @@ class _AddButton extends StatelessWidget {
   final ValueChanged<TopBarAddAction>? onSelected;
   final bool isDark;
 
-  static const double _menuWidth = 140;
-
-  // 버튼 바로 아래, 오른쪽 끝을 버튼에 맞춰 메뉴를 띄운다.
   Future<void> _openMenu(BuildContext context) async {
-    final button = context.findRenderObject() as RenderBox?;
-    final overlay =
-        Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
-    if (button == null || overlay == null) return;
-
-    const gap = Offset(0, 4);
-    final position = RelativeRect.fromRect(
-      Rect.fromPoints(
-        button.localToGlobal(
-          button.size.bottomLeft(Offset.zero) + gap,
-          ancestor: overlay,
-        ),
-        button.localToGlobal(
-          button.size.bottomRight(Offset.zero) + gap,
-          ancestor: overlay,
-        ),
-      ),
-      Offset.zero & overlay.size,
-    );
-
-    final textColor = isDark ? AppColors.bg9 : AppColors.bg0;
-    final action = await showMenu<TopBarAddAction>(
-      context: context,
-      position: position,
-      color: isDark ? AppColors.bg0 : AppColors.bg9,
-      elevation: 0,
-      constraints: const BoxConstraints(
-        minWidth: _menuWidth,
-        maxWidth: _menuWidth,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: AppColors.bg4),
-      ),
-      items: [
-        _menuItem(TopBarAddAction.joinGroup, '그룹 참여하기', textColor),
-        const PopupMenuDivider(height: 1, color: AppColors.bg3),
-        _menuItem(TopBarAddAction.createGroup, '그룹 만들기', textColor),
+    final action = await showAppDropdownMenu<TopBarAddAction>(
+      anchorContext: context,
+      items: const [
+        AppMenuItem(TopBarAddAction.joinGroup, '그룹 참여하기'),
+        AppMenuItem(TopBarAddAction.createGroup, '그룹 만들기'),
       ],
     );
-
     if (action != null) onSelected?.call(action);
-  }
-
-  PopupMenuItem<TopBarAddAction> _menuItem(
-    TopBarAddAction action,
-    String label,
-    Color textColor,
-  ) {
-    return PopupMenuItem(
-      value: action,
-      height: 42,
-      child: Center(
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: textColor,
-          ),
-        ),
-      ),
-    );
   }
 
   @override

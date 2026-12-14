@@ -14,6 +14,8 @@ class Api {
   static String groupFeed(String id) => '$baseUrl/groups/$id/feed';
   static String groupExercises(String id) => '$baseUrl/groups/$id/exercises';
   static String get shares => '$baseUrl/shares';
+  static String shareComments(String shareId) =>
+      '$baseUrl/shares/$shareId/comments';
   static String get records => '$baseUrl/records';
   static String get recordsMe => '$baseUrl/records/me';
   static String get exercises => '$baseUrl/exercises';

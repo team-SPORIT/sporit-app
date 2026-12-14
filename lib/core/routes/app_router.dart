@@ -35,6 +35,18 @@ Page<void> instantPage(GoRouterState state, Widget child) {
 final router = GoRouter(
   initialLocation: '/',
 
+  // 카카오톡 초대 링크(kakao{앱키}://kakaolink?...)는 카카오 SDK가 받아서
+  // KakaoShareService.listenForInviteLinks()로 처리한다. 혹시 라우터로도 들어오면
+  // 경로가 비어 있어 '/'(스플래시)로 가버리는데, 이미 앱을 쓰던 중이면 스플래시에서
+  // 멈추게 되므로 이동을 막고 보던 화면에 둔다.
+  onEnter: (context, current, next, goRouter) {
+    final isKakaoLink = next.uri.host == 'kakaolink';
+    final isAppRunning =
+        goRouter.routerDelegate.currentConfiguration.isNotEmpty;
+    if (isKakaoLink && isAppRunning) return const Block.stop();
+    return const Allow();
+  },
+
   routes: [
     GoRoute(
       path: '/',
@@ -75,8 +87,10 @@ final router = GoRouter(
     ),
     GoRoute(
       path: '/group/:id/share',
-      pageBuilder: (context, state) =>
-          _fadePage(state, ShareDetailScreen(share: state.extra as FeedShare)),
+      pageBuilder: (context, state) => _fadePage(
+        state,
+        ShareDetailScreen(shares: state.extra as List<FeedShare>),
+      ),
     ),
     GoRoute(
       path: '/record/start',

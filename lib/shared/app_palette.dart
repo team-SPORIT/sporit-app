@@ -26,3 +26,17 @@ const appPalette = [
   PaletteEntry('purple', Color(0xFF7B2CBF)),
   PaletteEntry('black', Color(0xFF202020)),
 ];
+
+// 다크 모드 바탕(#1F1F1F)에서 거의 안 보이는 팔레트 색을, 화면에 그릴 때만
+// 밝은 색으로 바꿔 보여준다. 저장된 그룹·운동 색은 그대로다.
+// 바꾼 색도 바탕과 그 위 흰 글자 양쪽에 대비가 4:1 안팎이 되도록 골랐다.
+const _darkModeReplacements = {
+  0xFF202020: Color(0xFF808080), // black
+  0xFF7B2CBF: Color(0xFFA066DD), // purple
+  0xFFD21417: Color(0xFFEE3B3E), // red
+};
+
+Color visibleColor(BuildContext context, Color color) {
+  if (Theme.of(context).brightness != Brightness.dark) return color;
+  return _darkModeReplacements[color.toARGB32()] ?? color;
+}
