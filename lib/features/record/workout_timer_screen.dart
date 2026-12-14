@@ -223,10 +223,11 @@ class _RunningBody extends StatelessWidget {
       children: [
         const Spacer(flex: 3),
         // 홈과 같은 기준으로 타오르는 불꽃. 이번 주에 이미 한 시간에
-        // 지금 하는 운동 시간을 더해서 단계를 정한다.
+        // 지금 하는 운동 시간을 더해서 단계를 정한다. 일시정지하면 불꽃도 멈춘다.
         AnimatedFire(
           seconds: weeklySeconds + session.elapsed.inSeconds,
           width: 72,
+          paused: session.isPaused,
         ),
         const SizedBox(height: 20),
         Text(
