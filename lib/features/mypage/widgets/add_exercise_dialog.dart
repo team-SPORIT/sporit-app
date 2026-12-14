@@ -5,6 +5,13 @@ import '../../../shared/app_palette.dart';
 import '../../../shared/widgets/app_dialog.dart';
 import '../../../shared/widgets/app_pill_button.dart';
 
+// 선호 운동 색으로는 검정을 고를 수 없다. 색이 정해지지 않은 종목이
+// 검정으로 보이기 때문에, 검정까지 고를 수 있으면 둘을 구분할 수 없다.
+final _colorOptions = [
+  for (final entry in appPalette)
+    if (entry.key != 'black') entry,
+];
+
 // 선호 운동을 이름과 색으로 추가하는 다이얼로그.
 class AddExerciseDialog extends StatefulWidget {
   const AddExerciseDialog({super.key});
@@ -45,7 +52,7 @@ class _AddExerciseDialogState extends State<AddExerciseDialog> {
     if (!_canSubmit) return;
     Navigator.pop(context, (
       name: _nameController.text.trim(),
-      colorKey: appPalette[_colorIndex].key,
+      colorKey: _colorOptions[_colorIndex].key,
     ));
   }
 
@@ -123,9 +130,9 @@ class _AddExerciseDialogState extends State<AddExerciseDialog> {
             spacing: 10,
             runSpacing: 10,
             children: [
-              for (var i = 0; i < appPalette.length; i++)
+              for (var i = 0; i < _colorOptions.length; i++)
                 _ColorDot(
-                  color: visibleColor(context, appPalette[i].color),
+                  color: visibleColor(context, _colorOptions[i].color),
                   isSelected: i == _colorIndex,
                   ringColor: textColor,
                   onTap: () => setState(() => _colorIndex = i),

@@ -75,15 +75,29 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
   }
 
   // 고른 종목을 다시 누르면 선택이 풀린다.
-  Future<void> _handleSelectExercise(SelectableExercise exercise) async {
-    final isSame = _selectedExercise?.id == exercise.id;
+  void _handleSelectExercise(SelectableExercise exercise) {
+    if (_selectedExercise?.id == exercise.id) {
+      setState(() {
+        _selectedExercise = null;
+        _groups = [];
+        _selectedGroupIds.clear();
+        _isLoadingGroups = false;
+      });
+      return;
+    }
+    _selectExercise(exercise);
+  }
+
+  // 종목을 고르고 그 종목으로 올릴 수 있는 그룹을 새로 불러온다.
+  // 목록에서 고를 때와 + 버튼으로 새로 추가할 때 모두 이 길을 거쳐야
+  // 이전 종목의 그룹이 남아 있지 않는다.
+  Future<void> _selectExercise(SelectableExercise exercise) async {
     setState(() {
-      _selectedExercise = isSame ? null : exercise;
+      _selectedExercise = exercise;
       _groups = [];
       _selectedGroupIds.clear();
-      _isLoadingGroups = !isSame;
+      _isLoadingGroups = true;
     });
-    if (isSame) return;
 
     try {
       final groups = await ExerciseService.instance.fetchGroupsFor(exercise.id);
@@ -95,7 +109,9 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
         _isLoadingGroups = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _isLoadingGroups = false);
+      if (mounted && _selectedExercise?.id == exercise.id) {
+        setState(() => _isLoadingGroups = false);
+      }
     }
   }
 
@@ -113,14 +129,20 @@ class _RecordFormScreenState extends State<RecordFormScreen> {
     try {
       final added = await ExerciseService.instance.add(name);
       if (!mounted) return;
+      final selectable = SelectableExercise(
+        exercise: added,
+        isGroupOnly: false,
+      );
       setState(() {
-        final selectable = SelectableExercise(
-          exercise: added,
-          isGroupOnly: false,
-        );
-        _exercises = [..._exercises, selectable];
-        _selectedExercise = selectable;
+        // 같은 이름의 그룹 전용 종목이 있었다면 개인 종목으로 대신한다
+        // (목록을 처음 받을 때도 개인 종목이 우선이다).
+        _exercises = [
+          for (final item in _exercises)
+            if (item.id != added.id && item.name != added.name) item,
+          selectable,
+        ];
       });
+      await _selectExercise(selectable);
     } catch (e) {
       _showMessage('$e');
     }
