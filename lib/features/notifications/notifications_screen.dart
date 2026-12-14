@@ -189,14 +189,26 @@ class _NotificationTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  item.groupName,
+                // 그룹 이름은 그룹 색, 깨운 사람은 회색으로 뒤에 붙인다.
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: item.groupName,
+                        style: TextStyle(color: groupColor),
+                      ),
+                      if (item.senderNickname != null)
+                        TextSpan(
+                          text: ' · ${item.senderNickname}님이 깨웠어요',
+                          style: const TextStyle(color: AppColors.bg4),
+                        ),
+                    ],
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
-                    color: groupColor,
                   ),
                 ),
               ],
