@@ -12,6 +12,98 @@ import '../constants/api.dart';
 import '../models/category.dart' show parseHexColor;
 import 'auth_service.dart';
 
+// 서버가 보내는 알림도 이 채널로 온다. 중요도를 높여야 화면 위에 잠깐 떠서 보인다.
+const _wakeUpChannel = AndroidNotificationChannel(
+  'wake_up',
+  '친구 깨우기',
+  description: '그룹 친구가 운동하라고 깨울 때 오는 알림',
+  importance: Importance.high,
+);
+
+// 상태바에 보이는 흰 로고(android/app/src/main/res/drawable-*/ic_stat_sporit.png).
+// 안드로이드가 알림마다 받은 그룹 색으로 칠한다.
+const _statusBarIcon = 'ic_stat_sporit';
+
+// 앱이 뒤에 있거나 꺼져 있을 때 온 푸시. 앱과 따로 도는 곳이라 플러그인을 새로 준비한다.
+// 서버가 알림 내용(notification)을 담아 보냈으면 안드로이드가 이미 띄웠으니 건너뛴다.
+// 데이터만 담아 보내야 여기서 "닉네임 - 그룹이름 / 문구" 형식으로 띄울 수 있다.
+@pragma('vm:entry-point')
+Future<void> pushBackgroundHandler(RemoteMessage message) async {
+  if (message.notification != null) return;
+
+  await Firebase.initializeApp();
+  final plugin = FlutterLocalNotificationsPlugin();
+  await plugin.initialize(
+    settings: const InitializationSettings(
+      android: AndroidInitializationSettings(_statusBarIcon),
+    ),
+  );
+  await plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >()
+      ?.createNotificationChannel(_wakeUpChannel);
+  await _showWakeUp(plugin, message);
+}
+
+// 서버가 보내는 재료: message(랜덤 문구), groupName, senderNickname.
+// 서버가 아직 예전 방식(알림 제목 = 문구, 본문 = 그룹 이름)으로 보내면 거기서 꺼낸다.
+String? _messageOf(RemoteMessage message) =>
+    message.data['message'] as String? ?? message.notification?.title;
+
+String? _groupNameOf(RemoteMessage message) =>
+    message.data['groupName'] as String? ?? message.notification?.body;
+
+// 닉네임과 그룹 이름은 사용자가 정한 글자라 HTML로 읽히지 않게 바꿔 둔다.
+String _escapeHtml(String text) => text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+
+// 깨우기 알림을 띄운다. 상태바 아이콘을 보낸 그룹의 색으로 칠한다.
+//
+//   **닉네임** - 그룹이름     ← 제목 줄(크게). 닉네임만 굵게
+//   랜덤 문구                ← 본문 줄(작게)
+Future<void> _showWakeUp(
+  FlutterLocalNotificationsPlugin plugin,
+  RemoteMessage message,
+) async {
+  final text = _messageOf(message);
+  if (text == null) return;
+
+  final groupName = _groupNameOf(message);
+  final nickname = message.data['senderNickname'] as String?;
+  final title = [
+    if (nickname != null) '<b>${_escapeHtml(nickname)}</b>',
+    if (groupName != null) _escapeHtml(groupName),
+  ].join(' - ');
+
+  final colorHex = message.data['colorHex'] as String?;
+  final notificationId = int.tryParse(message.data['notificationId'] ?? '');
+
+  await plugin.show(
+    // 같은 깨우기가 두 번 와도 하나로 보이게 서버 알림 번호를 쓴다.
+    id: (notificationId ?? DateTime.now().millisecondsSinceEpoch).remainder(
+      1 << 31,
+    ),
+    title: title.isEmpty ? null : title,
+    body: text,
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        _wakeUpChannel.id,
+        _wakeUpChannel.name,
+        channelDescription: _wakeUpChannel.description,
+        importance: Importance.high,
+        priority: Priority.high,
+        // 제목 줄의 <b>를 굵은 글씨로 보여준다. 본문(문구)은 글자 그대로다.
+        styleInformation: const DefaultStyleInformation(false, true),
+        icon: _statusBarIcon,
+        color: colorHex == null ? null : parseHexColor(colorHex),
+      ),
+    ),
+  );
+}
+
 // 그룹 친구가 깨울 때 오는 푸시 알림(FCM).
 //
 // 지금은 안드로이드에서만 켠다. iOS는 푸시를 받으려면 유료 Apple Developer 계정으로
@@ -23,18 +115,6 @@ class PushService {
   PushService._();
 
   static final PushService instance = PushService._();
-
-  // 서버가 보내는 알림도 이 채널로 온다. 중요도를 높여야 화면 위에 잠깐 떠서 보인다.
-  static const _channel = AndroidNotificationChannel(
-    'wake_up',
-    '친구 깨우기',
-    description: '그룹 친구가 운동하라고 깨울 때 오는 알림',
-    importance: Importance.high,
-  );
-
-  // 상태바에 보이는 흰 로고(android/app/src/main/res/drawable-*/ic_stat_sporit.png).
-  // 안드로이드가 알림마다 받은 그룹 색으로 칠한다.
-  static const _smallIcon = 'ic_stat_sporit';
 
   final _localNotifications = FlutterLocalNotificationsPlugin();
   bool _isReady = false;
@@ -65,7 +145,7 @@ class PushService {
     try {
       await _localNotifications.initialize(
         settings: const InitializationSettings(
-          android: AndroidInitializationSettings(_smallIcon),
+          android: AndroidInitializationSettings(_statusBarIcon),
         ),
         onDidReceiveNotificationResponse: (_) => openRequested.value = true,
       );
@@ -73,8 +153,10 @@ class PushService {
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >()
-          ?.createNotificationChannel(_channel);
+          ?.createNotificationChannel(_wakeUpChannel);
 
+      // 앱이 뒤에 있거나 꺼져 있을 때 온 푸시는 pushBackgroundHandler가 띄운다.
+      FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
       FirebaseMessaging.onMessage.listen(_showWhileOpen);
       FirebaseMessaging.onMessageOpenedApp.listen(
         (_) => openRequested.value = true,
@@ -167,34 +249,10 @@ class PushService {
   }
 
   // 앱을 보고 있을 때는 안드로이드가 알림을 띄워주지 않아서 직접 띄운다.
-  // 앱이 꺼져 있거나 뒤에 있을 때는 서버가 보낸 내용 그대로 안드로이드가 띄운다.
   void _showWhileOpen(RemoteMessage message) {
-    debugPrint('푸시 받음(앱 켜진 상태): ${message.notification?.title}');
+    debugPrint('푸시 받음(앱 켜진 상태): ${_messageOf(message)}');
     receivedCount.value++;
-
-    final notification = message.notification;
-    if (notification == null) return;
-
-    final colorHex = message.data['colorHex'] as String?;
-    unawaited(
-      _localNotifications.show(
-        // 알림마다 다른 번호여야 앞의 알림을 덮어쓰지 않는다.
-        id: DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
-        title: notification.title,
-        body: notification.body,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channel.id,
-            _channel.name,
-            channelDescription: _channel.description,
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: _smallIcon,
-            color: colorHex == null ? null : parseHexColor(colorHex),
-          ),
-        ),
-      ),
-    );
+    unawaited(_showWakeUp(_localNotifications, message));
   }
 
   // 로그에는 FID 앞부분만 남긴다.
