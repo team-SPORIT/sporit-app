@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/services/stats_service.dart';
 import '../../core/services/workout_session.dart';
 import '../../core/utils/duration_format.dart';
 import '../../shared/app_colors.dart';
+import '../../shared/fire_level.dart';
 
 const _cheerText = '열정이 열심히 불타고 있어요!!';
 
@@ -37,9 +39,14 @@ class _WorkoutTimerScreenState extends State<WorkoutTimerScreen> {
   int _countdownStep = 1;
   late bool _isCountingDown = widget.startPhotoPath != null;
 
+  // 이번 주에 이미 기록해 둔 운동 시간(초). 불꽃 색을 홈과 같은 기준으로 정할 때
+  // 지금 하는 운동 시간에 더한다. 못 받아오면 지금 운동 시간만으로 정한다.
+  int _weeklySeconds = 0;
+
   @override
   void initState() {
     super.initState();
+    _loadWeeklySeconds();
     if (_isCountingDown) {
       _startCountdown();
     } else {
@@ -52,6 +59,15 @@ class _WorkoutTimerScreenState extends State<WorkoutTimerScreen> {
     _ticker?.cancel();
     _countdownTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadWeeklySeconds() async {
+    try {
+      final stats = await StatsService.instance.fetchWeekly();
+      if (mounted) setState(() => _weeklySeconds = stats.totalSeconds);
+    } catch (_) {
+      // 색만 덜 정확해질 뿐이라 조용히 넘어간다.
+    }
   }
 
   void _startCountdown() {
@@ -130,6 +146,7 @@ class _WorkoutTimerScreenState extends State<WorkoutTimerScreen> {
                 ? _CountdownBody(step: _countdownStep)
                 : _RunningBody(
                     session: session!,
+                    weeklySeconds: _weeklySeconds,
                     onPause: _handlePause,
                     onResume: _handleResume,
                     onFinish: _handleFinish,
@@ -174,15 +191,20 @@ class _CountdownBody extends StatelessWidget {
   }
 }
 
+// 재생 버튼과 정지 버튼 사이 간격.
+const _buttonGap = 20.0;
+
 class _RunningBody extends StatelessWidget {
   const _RunningBody({
     required this.session,
+    required this.weeklySeconds,
     required this.onPause,
     required this.onResume,
     required this.onFinish,
   });
 
   final WorkoutSession session;
+  final int weeklySeconds;
   final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback onFinish;
@@ -191,16 +213,21 @@ class _RunningBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? AppColors.bg9 : AppColors.bg1;
+    // 일시정지·재생 버튼은 라이트에서 검은 원에 흰 아이콘이다. 다크에서는 검은 원이
+    // 바탕에 묻히므로 흰 원에 검은 아이콘으로 뒤집는다. 정지 버튼은 빨강 그대로다.
+    final controlColor = isDark ? AppColors.bg9 : AppColors.bg1;
+    final controlIconColor = isDark ? AppColors.bg1 : AppColors.bg9;
     final bottomSafeInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return Column(
       children: [
         const Spacer(flex: 3),
         Image.asset(
-          // 흰색 아이콘에 색을 입혀서 불꽃을 주황으로 만든다.
+          // 흰색 아이콘에 홈과 같은 기준의 불꽃 색을 입힌다.
+          // 이번 주에 이미 한 시간에 지금 하는 운동 시간을 더해서 정한다.
           'assets/img/icon/icon_wh.png',
           width: 72,
-          color: AppColors.fire_orange,
+          color: fireColorForSeconds(weeklySeconds + session.elapsed.inSeconds),
         ),
         const SizedBox(height: 20),
         Text(
@@ -218,19 +245,23 @@ class _RunningBody extends StatelessWidget {
             children: [
               _CircleButton(
                 onTap: onResume,
-                borderColor: AppColors.bg2,
-                child: const _PlayIcon(color: AppColors.bg2),
+                color: controlColor,
+                // 삼각형은 무게중심이 왼쪽에 쏠려 보여서 살짝 오른쪽으로 민다.
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: _PlayIcon(color: controlIconColor),
+                ),
               ),
-              const SizedBox(width: 28),
+              const SizedBox(width: _buttonGap),
               _CircleButton(
                 onTap: onFinish,
-                borderColor: AppColors.stop_red,
+                color: AppColors.redWaring,
                 child: Container(
-                  width: 30,
-                  height: 30,
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
-                    color: AppColors.stop_red,
-                    borderRadius: BorderRadius.circular(4),
+                    color: AppColors.bg9,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
               ),
@@ -239,18 +270,18 @@ class _RunningBody extends StatelessWidget {
         else
           _CircleButton(
             onTap: onPause,
-            borderColor: AppColors.bg2,
+            color: controlColor,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < 2; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
+                  if (i > 0) const SizedBox(width: 7),
                   Container(
-                    width: 11,
-                    height: 36,
+                    width: 6,
+                    height: 24,
                     decoration: BoxDecoration(
-                      color: AppColors.bg2,
-                      borderRadius: BorderRadius.circular(3),
+                      color: controlIconColor,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ],
@@ -263,19 +294,19 @@ class _RunningBody extends StatelessWidget {
   }
 }
 
-// 테두리만 있는 둥근 버튼. 안에 재생/일시정지/정지 모양이 들어간다.
+// 색이 채워진 둥근 버튼. 안에 재생/일시정지/정지 모양이 들어간다.
 class _CircleButton extends StatelessWidget {
   const _CircleButton({
     required this.onTap,
-    required this.borderColor,
+    required this.color,
     required this.child,
   });
 
   final VoidCallback onTap;
-  final Color borderColor;
+  final Color color;
   final Widget child;
 
-  static const double _size = 120;
+  static const double _size = 76;
 
   @override
   Widget build(BuildContext context) {
@@ -285,10 +316,7 @@ class _CircleButton extends StatelessWidget {
         width: _size,
         height: _size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: borderColor, width: 3),
-        ),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         child: child,
       ),
     );
@@ -304,7 +332,7 @@ class _PlayIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      size: const Size(34, 38),
+      size: const Size(22, 25),
       painter: _PlayIconPainter(color: color),
     );
   }
@@ -322,7 +350,7 @@ class _PlayIconPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       // 모서리를 살짝 둥글게 해서 시안의 삼각형과 같은 느낌을 낸다.
       ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = 4
+      ..strokeWidth = 3
       ..strokeCap = StrokeCap.round;
 
     final path = Path()
