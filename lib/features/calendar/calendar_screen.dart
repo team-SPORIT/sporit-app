@@ -1,4 +1,5 @@
 import 'package:sporit_app/shared/app_palette.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/models/profile.dart';
@@ -8,6 +9,7 @@ import '../../core/services/category_service.dart';
 import '../../core/services/record_service.dart';
 import '../../core/utils/kst_date.dart';
 import '../../shared/app_colors.dart';
+import 'day_fill.dart';
 
 // 기록 횟수에 따른 농도 단계. 하루 1회가 대부분이라 단계를 잘게 쪼개면 거의 모든
 // 칸이 같은 색이 되므로 3단계로만 나눈다. 값은 배경색과 테마색을 섞는 비율이라
@@ -29,8 +31,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   final DateTime _today = kstToday();
 
   // 한 번 받은 달은 다시 요청하지 않는다(탭을 다시 열 때만 갱신).
-  // 'YYYY-MM' -> 일자별 그날 한 종목 이름들
-  final Map<String, Map<int, List<String>>> _daysByMonth = {};
+  // 'YYYY-MM' -> 일자별 그날 한 운동들
+  final Map<String, Map<int, List<DayExercise>>> _daysByMonth = {};
   List<ExerciseCategory> _categories = [];
   final Set<String> _requested = {};
   String? _loadError;
@@ -181,8 +183,8 @@ class _MonthSection extends StatefulWidget {
 
   final DateTime month;
   final DateTime today;
-  // 일자별 그날 한 종목 이름들. 아직 못 받았으면 null.
-  final Map<int, List<String>>? days;
+  // 일자별 그날 한 운동들. 아직 못 받았으면 null.
+  final Map<int, List<DayExercise>>? days;
 
   // 종목 이름 -> 색
   final Color Function(String) colorOf;
@@ -239,7 +241,7 @@ class _MonthSectionState extends State<_MonthSection> {
                       }
                       return _DayCell(
                         day: day,
-                        exerciseTypes: widget.days?[day] ?? const [],
+                        exercises: widget.days?[day] ?? const [],
                         colorOf: widget.colorOf,
                         isToday:
                             month.year == widget.today.year &&
@@ -271,7 +273,7 @@ class _MonthSectionState extends State<_MonthSection> {
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
-    required this.exerciseTypes,
+    required this.exercises,
     required this.colorOf,
     required this.isToday,
     required this.background,
@@ -280,8 +282,8 @@ class _DayCell extends StatelessWidget {
 
   final int day;
 
-  // 그날 한 운동들. 비어 있으면 기록이 없는 날이다.
-  final List<String> exerciseTypes;
+  // 그날 한 운동들(올린 순서). 비어 있으면 기록이 없는 날이다.
+  final List<DayExercise> exercises;
 
   final Color Function(String) colorOf;
   final bool isToday;
@@ -289,45 +291,108 @@ class _DayCell extends StatelessWidget {
   final Color textColor;
 
   static const double _size = 40;
+  static const double _radius = 10;
 
   @override
   Widget build(BuildContext context) {
-    final fill = _fillColor();
+    final quadrants = _quadrants();
     // 라임처럼 밝은 색에서도 숫자가 읽히도록 칠한 색의 밝기를 보고 고른다.
-    final dayColor = fill == null
+    // 여러 색으로 나뉘면 네 칸의 평균 밝기로 고른다.
+    final dayColor = quadrants.isEmpty
         ? textColor
-        : (fill.computeLuminance() > 0.5 ? AppColors.bg1 : AppColors.bg9);
+        : (_averageLuminance(quadrants) > 0.5 ? AppColors.bg1 : AppColors.bg9);
 
     return Center(
       child: Container(
         width: _size,
         height: _size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(10),
-          // 오늘은 칠해졌든 비었든 테두리로 구분한다.
-          border: isToday ? Border.all(color: textColor, width: 1.5) : null,
-        ),
-        child: Text(
-          '$day',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-            color: dayColor,
+        // 오늘은 칠해졌든 비었든 테두리로 구분한다. 칠한 색에 가려지지 않게 위에 그린다.
+        foregroundDecoration: isToday
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(_radius),
+                border: Border.all(color: textColor, width: 1.5),
+              )
+            : null,
+        child: CustomPaint(
+          painter: quadrants.isEmpty ? null : _DayFillPainter(quadrants),
+          child: Center(
+            child: Text(
+              '$day',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                color: dayColor,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  // 그날 첫 운동의 종목 색으로 칠하고, 여러 번 했으면 더 진하게 한다.
-  Color? _fillColor() {
-    if (exerciseTypes.isEmpty) return null;
-    final color = colorOf(exerciseTypes.first);
+  // 2×2 네 칸에 칠할 색(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래). 기록이 없으면 빈 목록.
+  // 같은 색(같은 카테고리)인 종목은 운동 시간을 합쳐 한 색으로 치고, 오래 한 순서로
+  // 최대 4개까지 나눠 칠한다. 여러 번 했으면 모든 색을 함께 더 진하게 한다.
+  List<Color> _quadrants() {
+    if (exercises.isEmpty) return const [];
+
+    final secondsByColor = <Color, int>{};
+    for (final exercise in exercises) {
+      final color = colorOf(exercise.exerciseType);
+      secondsByColor[color] =
+          (secondsByColor[color] ?? 0) + exercise.durationSec;
+    }
+
+    // 운동 시간이 같으면 먼저 올린 종목이 앞에 온다. Dart의 sort는 같은 값끼리의
+    // 순서를 지켜주지 않아서, 처음 나온 순서를 직접 비교한다.
+    final colors = secondsByColor.keys.toList();
+    final firstSeen = {for (var i = 0; i < colors.length; i++) colors[i]: i};
+    colors.sort((a, b) {
+      final bySeconds = secondsByColor[b]!.compareTo(secondsByColor[a]!);
+      return bySeconds != 0
+          ? bySeconds
+          : firstSeen[a]!.compareTo(firstSeen[b]!);
+    });
+
     final strength =
-        _fillStrengths[exerciseTypes.length.clamp(1, _fillStrengths.length) -
-            1];
-    return Color.lerp(background, color, strength);
+        _fillStrengths[exercises.length.clamp(1, _fillStrengths.length) - 1];
+    return dayQuadrants([
+      for (final color in colors) Color.lerp(background, color, strength)!,
+    ]);
   }
+
+  static double _averageLuminance(List<Color> colors) =>
+      colors.map((color) => color.computeLuminance()).reduce((a, b) => a + b) /
+      colors.length;
+}
+
+// 하루 칸을 2×2 네 칸으로 칠한다. 오른쪽 아래 칸(가장 오래 한 종목) 색으로 칸 전체를
+// 먼저 칠하고 다른 색 칸만 위에 덮어서, 같은 색으로 이어진 칸 사이에 이음선이 생기지 않는다.
+class _DayFillPainter extends CustomPainter {
+  _DayFillPainter(this.quadrants);
+
+  // 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래
+  final List<Color> quadrants;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final whole = Offset.zero & size;
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(whole, const Radius.circular(_DayCell._radius)),
+    );
+
+    final base = quadrants[3];
+    canvas.drawRect(whole, Paint()..color = base);
+
+    final half = size / 2;
+    for (var i = 0; i < 3; i++) {
+      if (quadrants[i] == base) continue;
+      final origin = Offset(half.width * (i % 2), half.height * (i ~/ 2));
+      canvas.drawRect(origin & half, Paint()..color = quadrants[i]);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DayFillPainter oldDelegate) =>
+      !listEquals(oldDelegate.quadrants, quadrants);
 }
