@@ -1,0 +1,15 @@
+# 핸드폰 홈 화면에 뜨는 앱 아이콘. 로고를 바꾸면 `dart run flutter_launcher_icons`로 다시 만든다.
+flutter_launcher_icons:
+  image_path: "assets/img/app_logo.png"
+
+  android: true
+  min_sdk_android: 21
+  # 안드로이드 8 이상(갤럭시 등)은 런처가 아이콘을 원·둥근 사각형으로 잘라서 보여준다.
+  # 흰 바탕 위에 로고를 따로 올려야 잘려도 불꽃이 가운데에 온전히 남는다.
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/img/app_logo.png"
+
+  ios: true
+  # 앱스토어는 투명도가 있는 아이콘을 받지 않는다. 로고 PNG에 알파 채널이 있어서 흰색으로 채운다.
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"

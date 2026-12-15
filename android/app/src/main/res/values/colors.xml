@@ -2,4 +2,6 @@
 <resources>
     <!-- 푸시 알림 아이콘의 기본 색(fire_orange). 서버가 그룹 색을 보내면 그 색이 쓰인다. -->
     <color name="notification_default">#FF7B00</color>
+    <!-- 앱 아이콘(적응형) 바탕색. flutter_launcher_icons가 만든다. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
 </resources>
