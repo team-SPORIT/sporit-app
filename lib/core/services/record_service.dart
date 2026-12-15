@@ -7,6 +7,9 @@ import '../constants/api.dart';
 import '../models/recent_records.dart';
 import 'auth_service.dart';
 
+// 캘린더 하루 칸에 칠할 운동 한 건. 종목 이름과 운동 시간(초).
+typedef DayExercise = ({String exerciseType, int durationSec});
+
 class RecordService {
   RecordService._();
 
@@ -35,8 +38,11 @@ class RecordService {
   }
 
   // 한 달치 기록을 날짜별로 묶어서 돌려준다 (캘린더용).
-  // 키는 일(day), 값은 그날 한 운동 종목 이름들(같은 종목이 여러 번이면 중복).
-  Future<Map<int, List<String>>> fetchMonthlyDays(int year, int month) async {
+  // 키는 일(day), 값은 그날 한 운동들을 올린 순서대로(같은 종목이 여러 번이면 중복).
+  Future<Map<int, List<DayExercise>>> fetchMonthlyDays(
+    int year,
+    int month,
+  ) async {
     final uri = Uri.parse(
       Api.recordsMe,
     ).replace(queryParameters: {'year': '$year', 'month': '$month'});
@@ -51,18 +57,27 @@ class RecordService {
     }
 
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+    final records = body.cast<Map<String, dynamic>>().toList()
+      // 서버는 날짜로만 정렬해서 같은 날 안의 순서가 매번 같다는 보장이 없다.
+      // 운동 시간이 같은 종목끼리 칸 자리가 바뀌지 않도록 올린 순서로 맞춘다.
+      // created_at은 서버가 같은 형식(ISO, UTC)으로 주므로 문자열 비교로 충분하다.
+      ..sort(
+        (a, b) => (a['created_at'] as String? ?? '').compareTo(
+          b['created_at'] as String? ?? '',
+        ),
+      );
 
-    final days = <int, List<String>>{};
-    for (final item in body) {
-      final record = item as Map<String, dynamic>;
+    final days = <int, List<DayExercise>>{};
+    for (final record in records) {
       // record_date는 "2026-08-14T00:00:00.000Z" 형태의 KST 날짜라, 시간대 변환
       // 없이 문자열에서 일자만 읽어야 하루 밀리지 않는다.
       final date = record['record_date'] as String? ?? '';
       if (date.length < 10) continue;
       final day = int.parse(date.substring(8, 10));
-      days
-          .putIfAbsent(day, () => [])
-          .add(record['exercise_type'] as String? ?? '');
+      days.putIfAbsent(day, () => []).add((
+        exerciseType: record['exercise_type'] as String? ?? '',
+        durationSec: (record['duration_sec'] as num?)?.toInt() ?? 0,
+      ));
     }
     return days;
   }
