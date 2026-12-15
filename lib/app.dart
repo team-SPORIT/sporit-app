@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '/core/routes/app_router.dart';
 import '/shared/app_colors.dart';
+import '/shared/widgets/touch_indicator.dart';
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -15,11 +16,14 @@ class MyApp extends StatelessWidget {
       darkTheme: _themeData(Brightness.dark),
       routerConfig: router,
       // 입력칸 바깥 아무 곳이나 누르면 키보드가 내려가도록 앱 전체에 깔아둔다.
-      builder: (context, child) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: child,
-      ),
+      builder: (context, child) {
+        final app = GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: child,
+        );
+        return showTouches ? TouchIndicator(child: app) : app;
+      },
     );
   }
 

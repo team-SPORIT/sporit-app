@@ -193,7 +193,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final request = PushService.instance.openRequested;
     if (!mounted || !request.value) return;
     request.value = false;
-    context.push('/notifications');
+    final groupId = PushService.instance.requestedGroupId;
+    PushService.instance.requestedGroupId = null;
+    // 깨우기 알림을 누르면 깨운 그룹으로 간다. 그룹을 모르면 알림 페이지를 연다.
+    context.push(groupId != null ? '/group/$groupId' : '/notifications');
   }
 
   // 초대 링크: 그룹 정보 확인 -> [참여하기] -> 한 번 더 확인 -> 참여 -> 그룹 화면.
