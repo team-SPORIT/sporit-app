@@ -79,6 +79,7 @@ Future<void> _showWakeUp(
   ].join(' - ');
 
   final colorHex = message.data['colorHex'] as String?;
+  final groupId = message.data['groupId'] as String?;
   final notificationId = int.tryParse(message.data['notificationId'] ?? '');
 
   await plugin.show(
@@ -88,6 +89,8 @@ Future<void> _showWakeUp(
     ),
     title: title.isEmpty ? null : title,
     body: text,
+    // 알림을 누르면 이 그룹 화면을 연다.
+    payload: groupId,
     notificationDetails: NotificationDetails(
       android: AndroidNotificationDetails(
         _wakeUpChannel.id,
@@ -124,9 +127,18 @@ class PushService {
   // 로그인이 끝나면 서버에 올린다.
   String? _fid;
 
-  // 알림을 눌러서 앱이 열렸을 때 true가 된다. 홈 화면이 보고 알림 페이지를 연 뒤
-  // false로 되돌린다(앱이 꺼져 있었다면 스플래시·로그인을 거쳐야 하므로 바로 열지 않는다).
+  // 알림을 눌러서 앱이 열렸을 때 true가 된다. 홈 화면이 보고 깨운 그룹 화면(그룹을 모르면
+  // 알림 페이지)을 연 뒤 false로 되돌린다(앱이 꺼져 있었다면 스플래시·로그인을 거쳐야 하므로
+  // 바로 열지 않는다).
   final ValueNotifier<bool> openRequested = ValueNotifier(false);
+
+  // 누른 알림이 온 그룹. 홈 화면이 openRequested를 처리할 때 함께 읽는다.
+  String? requestedGroupId;
+
+  void _requestOpen(String? groupId) {
+    requestedGroupId = groupId;
+    openRequested.value = true;
+  }
 
   // 앱을 보고 있는 중에 알림을 받을 때마다 1씩 늘어난다.
   // 알림 페이지가 열려 있으면 이걸 보고 목록을 새로 받는다.
@@ -147,7 +159,8 @@ class PushService {
         settings: const InitializationSettings(
           android: AndroidInitializationSettings(_statusBarIcon),
         ),
-        onDidReceiveNotificationResponse: (_) => openRequested.value = true,
+        onDidReceiveNotificationResponse: (response) =>
+            _requestOpen(response.payload),
       );
       await _localNotifications
           .resolvePlatformSpecificImplementation<
@@ -159,7 +172,7 @@ class PushService {
       FirebaseMessaging.onBackgroundMessage(pushBackgroundHandler);
       FirebaseMessaging.onMessage.listen(_showWhileOpen);
       FirebaseMessaging.onMessageOpenedApp.listen(
-        (_) => openRequested.value = true,
+        (message) => _requestOpen(message.data['groupId'] as String?),
       );
       // 앱이 켜질 때마다, 그리고 FID가 바뀔 때마다 불린다.
       // 로그인 전이면 올리기가 실패하는데, 로그인 뒤 registerDevice()에서 다시 올린다.
@@ -174,9 +187,10 @@ class PushService {
           .getInitialMessage();
       final launchDetails = await _localNotifications
           .getNotificationAppLaunchDetails();
-      if (initialMessage != null ||
-          (launchDetails?.didNotificationLaunchApp ?? false)) {
-        openRequested.value = true;
+      if (initialMessage != null) {
+        _requestOpen(initialMessage.data['groupId'] as String?);
+      } else if (launchDetails?.didNotificationLaunchApp ?? false) {
+        _requestOpen(launchDetails?.notificationResponse?.payload);
       }
 
       _isReady = true;
